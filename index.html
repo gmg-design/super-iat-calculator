@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Super IAT Calculator &amp; NTC Matcher</title>
+  <meta name="description" content="Universal Intake Air Temperature (IAT) NTC thermistor calculator, resistor series matcher, and multimeter bench verification tool for motorcycles.">
+  <meta property="og:title" content="Super IAT Calculator &amp; NTC Matcher">
+  <meta property="og:description" content="Calculate target IAT resistance, match commercial E12/E24 NTC thermistor pairs, inspect 0°C–40°C thermal drift, and export bench test tables.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/svg+xml" href="./assets/gmg-favicon.svg">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <div class="header-main">
+        <div class="brand-lockup">
+          <img
+            id="brand_logo"
+            class="brand-logo"
+            src="./assets/gmg-logo-dark.svg"
+            alt="GMG Design logo"
+            width="92"
+            height="53"
+          >
+          <div class="brand-copy">
+            <div class="title-row">
+              <h1 data-i18n="appTitle">Super IAT Calculator &amp; NTC Matcher</h1>
+              <span class="version-pill">v2.0</span>
+            </div>
+            <p class="subtitle" data-i18n="appSubtitle">
+              Universal Intake Air Temperature (IAT) NTC thermistor calculator &amp; bench matcher.
+            </p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div class="segmented" role="group" data-i18n-aria="langSwitchAria" aria-label="Language selector">
+            <button type="button" id="lang_btn_en" class="seg-btn is-active" aria-pressed="true">EN</button>
+            <button type="button" id="lang_btn_it" class="seg-btn" aria-pressed="false">IT</button>
+          </div>
+          <button type="button" id="btn_share" class="btn-ghost" data-i18n="shareSetup">Share setup</button>
+          <button type="button" id="btn_theme" class="btn-ghost" aria-pressed="false" data-i18n-aria="themeToggleAria" data-i18n="themeToLight">Light mode</button>
+        </div>
+      </div>
+      <div class="header-accent-line" aria-hidden="true"></div>
+    </header>
+
+    <div id="validation_alert" class="alert-banner" role="alert" hidden>
+      <strong data-i18n="validationTitle">Check input values:</strong>
+      <ul id="validation_list"></ul>
+    </div>
+
+    <main>
+      <div class="grid">
+        <section class="card" aria-labelledby="sec1_heading">
+          <h2 id="sec1_heading" data-i18n="sec1Title">1. Original OEM IAT Sensor Parameters</h2>
+
+          <label for="preset" data-i18n="presetLabel">Motorcycle / Manufacturer Preset</label>
+          <select id="preset"></select>
+
+          <label for="r_oem" data-i18n="rOemLabel">Original Resistance at 25°C (OEM R25 in kΩ)</label>
+          <input type="number" id="r_oem" value="5.0" step="0.1" min="0.2" max="100">
+
+          <label for="b_oem" data-i18n="bOemLabel">Original Beta Constant (OEM B25/85 in Kelvin)</label>
+          <input type="number" id="b_oem" value="3960" step="10" min="2000" max="6000">
+
+          <label for="meas_r" data-i18n="deriveLabel">Derive OEM R25 from Multimeter Reading (if unknown)</label>
+          <div class="derive-row">
+            <input
+              type="number"
+              id="meas_r"
+              step="0.05"
+              min="0.05"
+              max="500"
+              placeholder="kΩ reading"
+              data-i18n-placeholder="measRPlaceholder"
+              data-i18n-aria="measRAria"
+              aria-label="Measured resistance in kilohms"
+            >
+            <input
+              type="number"
+              id="meas_t"
+              step="0.5"
+              min="-30"
+              max="100"
+              placeholder="Room temp °C"
+              data-i18n-placeholder="measTPlaceholder"
+              data-i18n-aria="measTAria"
+              aria-label="Ambient temperature in degrees Celsius"
+            >
+            <button type="button" id="btn_derive" class="btn-primary" data-i18n="deriveBtn">Calc R25</button>
+          </div>
+          <p id="derive_feedback" class="derive-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-labelledby="sec2_heading">
+          <h2 id="sec2_heading" data-i18n="sec2Title">2. Performance Target (Fuel Enrichment)</h2>
+
+          <label for="gain">
+            <span data-i18n="gainLabelPrefix">Target Fuel Enrichment:</span>
+            <strong id="gain_lbl" class="accent-text">+7.2% (Balanced — Standard / Full Range)</strong>
+          </label>
+          <input
+            type="range"
+            id="gain"
+            min="1.0"
+            max="15.0"
+            step="0.1"
+            value="7.2"
+            data-i18n-aria="gainRangeAria"
+            aria-label="Target fuel enrichment percentage"
+          >
+
+          <div class="level-btns">
+            <button type="button" class="level-btn" id="btn_base" aria-pressed="false">
+              <span class="lvl-name">Base</span>
+              <span class="lvl-pct">+5.0%</span>
+              <span class="lvl-desc">100% Stock Bike</span>
+            </button>
+            <button type="button" class="level-btn" id="btn_medium" aria-pressed="false">
+              <span class="lvl-name">Medium</span>
+              <span class="lvl-pct">+6.5%</span>
+              <span class="lvl-desc">Homologated Exhaust</span>
+            </button>
+            <button type="button" class="level-btn active" id="btn_balanced" aria-pressed="true">
+              <span class="lvl-name">Balanced</span>
+              <span class="lvl-pct">+7.2%</span>
+              <span class="lvl-desc">Standard / Full Range</span>
+            </button>
+            <button type="button" class="level-btn" id="btn_power" aria-pressed="false">
+              <span class="lvl-name">Power</span>
+              <span class="lvl-pct">+8.5%</span>
+              <span class="lvl-desc">Exhaust + Race Filter</span>
+            </button>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="val" id="kpi_r_target">13.01 kΩ</div>
+              <div class="lbl" data-i18n="kpiRTargetLbl">Total Target R25 (Replacement)</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="kpi_b_target">4245 K</div>
+              <div class="lbl" data-i18n="kpiBTargetLbl">Ideal Beta (Flat Curve)</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="kpi_dt">-20.0 °C</div>
+              <div class="lbl" data-i18n="kpiDtLbl">Thermal Shift at 25°C (ΔT)</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="kpi_afr">13.71 : 1</div>
+              <div class="lbl" data-i18n="kpiAfrLbl">Estimated Transient AFR</div>
+            </div>
+          </div>
+
+          <p class="series-callout">
+            <span data-i18n="seriesNotePrefix">*If you prefer an </span>
+            <strong data-i18n="seriesNoteStrong">External SERIES Module</strong>
+            <span data-i18n="seriesNoteMid"> (keeping the OEM IAT sensor), the added NTC network must equal </span>
+            <strong id="kpi_r_series" class="callout-strong">8.01 kΩ</strong>
+            <span data-i18n="seriesNoteSuffix"> at 25°C.</span>
+          </p>
+        </section>
+      </div>
+
+      <section class="card card-full" aria-labelledby="sec3_heading">
+        <div class="card-toolbar">
+          <h2 id="sec3_heading" class="toolbar-title" data-i18n="sec3Title">3. Best Commercial NTC Combinations</h2>
+          <div class="toolbar-controls">
+            <label for="series_select" class="inline-label" data-i18n="seriesSelectLabel">Resistor series:</label>
+            <select id="series_select" class="select-auto"></select>
+          </div>
+        </div>
+        <p class="section-hint" data-i18n="sec3Hint">
+          Select a row to update the thermal curve chart and multimeter bench test table.
+        </p>
+
+        <div class="table-wrap">
+          <table id="match_table">
+            <thead>
+              <tr>
+                <th scope="col" class="col-radio" data-i18n="thSelect">Use</th>
+                <th scope="col" data-i18n="thConfig">Recommended Configuration</th>
+                <th scope="col" data-i18n="thComponents">Components to Buy (at 25°C)</th>
+                <th scope="col" data-i18n="thEqR25">Equivalent R25</th>
+                <th scope="col" data-i18n="thError">Target Error</th>
+                <th scope="col" data-i18n="thActualGain">Actual Fuel Gain</th>
+              </tr>
+            </thead>
+            <tbody id="match_tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-full" aria-labelledby="sec4_heading">
+        <div class="card-toolbar">
+          <h2 id="sec4_heading" class="toolbar-title" data-i18n="sec4Title">4. Thermal Behavior Curve (0°C – 40°C)</h2>
+          <div class="toolbar-controls">
+            <span id="drift_summary" class="drift-pill"></span>
+            <div class="segmented" role="group" data-i18n-aria="chartModeAria" aria-label="Chart display mode">
+              <button type="button" id="chart_btn_enrichment" class="seg-btn is-active" aria-pressed="true" data-i18n="chartModeEnrich">Fuel Enrichment (%)</button>
+              <button type="button" id="chart_btn_resistance" class="seg-btn" aria-pressed="false" data-i18n="chartModeResist">Resistance (kΩ)</button>
+            </div>
+          </div>
+        </div>
+        <div id="thermal_chart" class="chart-box"></div>
+      </section>
+
+      <section class="card card-full" aria-labelledby="sec5_heading">
+        <div class="card-toolbar">
+          <div class="toolbar-heading-group">
+            <h2 id="sec5_heading" class="toolbar-title" data-i18n="sec5Title">5. Master Multimeter Bench Test Table (0°C – 40°C)</h2>
+            <span id="active_config_badge" class="active-config-pill"></span>
+          </div>
+
+          <div class="toolbar-controls">
+            <label for="b_test_preset" class="inline-label" data-i18n="betaLabel">Actual Beta of purchased NTCs:</label>
+            <select id="b_test_preset" class="select-auto"></select>
+
+            <div id="b_test_custom_wrap" class="custom-beta-wrap" hidden>
+              <label for="b_test_custom" class="inline-label" data-i18n="betaCustomLabel">Custom Beta (K):</label>
+              <input type="number" id="b_test_custom" class="input-compact" value="4250" step="10" min="2000" max="6000">
+            </div>
+
+            <button type="button" id="btn_export_csv" class="btn-ghost" data-i18n="exportCsvBtn">Export CSV</button>
+            <button type="button" id="btn_print" class="btn-ghost" data-i18n="printBtn">Print Sheet</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="test_table">
+            <thead id="test_thead"></thead>
+            <tbody id="test_tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-meta">
+        <span data-i18n="footerBrand">Engineered by GMG Design</span>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://github.com/gmg-design/super-iat-calculator"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-i18n="footerRepo"
+        >GitHub Repository</a>
+      </div>
+      <p class="footer-disclaimer" data-i18n="footerDisclaimer">
+        Technical calculation reference for bench testing and motorsport tuning. Always monitor AFR and combustion safety when altering intake air temperature signals.
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
