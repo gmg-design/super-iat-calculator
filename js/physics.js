@@ -8,10 +8,13 @@ import {
   INPUT_LIMITS,
   KELVIN_OFFSET,
   OEM_PRESETS,
+  SAFETY_LIMITS,
   STOICH_AFR,
   T_REF_C,
   T_REF_K,
   TEST_TEMPERATURES_C,
+  WIZARD_MARKET_BETAS,
+  WIZARD_RULES,
 } from './constants.js';
 
 /**
@@ -136,6 +139,39 @@ export function deriveR25FromMeasurement(rMeasured, tempC, bOem) {
   assertInRange(bOem, INPUT_LIMITS.bOemMin, INPUT_LIMITS.bOemMax, 'OEM Beta constant (K)');
   const tk = celsiusToKelvin(tempC);
   return rMeasured / Math.exp(bOem * (1 / tk - 1 / T_REF_K));
+}
+
+/**
+ * Derives both Beta constant (B25/85) and nominal R25 from two multimeter readings.
+ * @param {number} r1 First resistance reading (kΩ).
+ * @param {number} t1C Temperature at first reading (°C).
+ * @param {number} r2 Second resistance reading (kΩ).
+ * @param {number} t2C Temperature at second reading (°C).
+ * @returns {{ r25: number, beta: number }}
+ */
+export function deriveOemFromTwoPoints(r1, t1C, r2, t2C) {
+  assertInRange(r1, INPUT_LIMITS.measRMin, INPUT_LIMITS.measRMax, 'Resistance R1 (kΩ)');
+  assertInRange(r2, INPUT_LIMITS.measRMin, INPUT_LIMITS.measRMax, 'Resistance R2 (kΩ)');
+  assertInRange(t1C, INPUT_LIMITS.measTMin, INPUT_LIMITS.measTMax, 'Temperature T1 (°C)');
+  assertInRange(t2C, INPUT_LIMITS.measTMin, INPUT_LIMITS.measTMax, 'Temperature T2 (°C)');
+
+  if (Math.abs(t1C - t2C) < 1.0) {
+    throw new RangeError('Temperatures T1 and T2 must differ by at least 1 °C.');
+  }
+
+  const t1K = celsiusToKelvin(t1C);
+  const t2K = celsiusToKelvin(t2C);
+  const betaRaw = Math.log(r1 / r2) / (1 / t1K - 1 / t2K);
+
+  if (!Number.isFinite(betaRaw) || betaRaw < INPUT_LIMITS.bOemMin || betaRaw > INPUT_LIMITS.bOemMax) {
+    throw new RangeError(
+      `Calculated Beta (${Number.isFinite(betaRaw) ? Math.round(betaRaw) : 'NaN'} K) is outside ${INPUT_LIMITS.bOemMin}–${INPUT_LIMITS.bOemMax} K.`
+    );
+  }
+
+  const beta = Math.round(betaRaw);
+  const r25 = r1 / Math.exp(betaRaw * (1 / t1K - 1 / T_REF_K));
+  return { r25, beta };
 }
 
 /**
@@ -271,19 +307,18 @@ export function classifyErrorSeverity(errPct) {
 }
 
 /**
- * Solves the 6 best commercial NTC combinations for internal replacement or external series wiring.
+ * Solves the 4 best commercial NTC combinations for direct internal replacement.
  * @param {{
  *   rOem: number,
  *   bOem: number,
  *   rTarget: number,
- *   rSeries: number,
  *   seriesValues: readonly number[]
  * }} params
  * @returns {Array<{
  *   id: string,
  *   title: string,
  *   shortTitle: string,
- *   mode: 'replace_parallel'|'replace_series'|'replace_single'|'external_series_parallel'|'external_series_single',
+ *   mode: 'replace_parallel'|'replace_series'|'replace_single',
  *   r1: number,
  *   r2: number|null,
  *   addonR25: number,
@@ -294,13 +329,10 @@ export function classifyErrorSeverity(errPct) {
  *   componentLabel: string
  * }>}
  */
-export function findBestCombinations({ rOem, bOem, rTarget, rSeries, seriesValues }) {
+export function findBestCombinations({ rOem, bOem, rTarget, seriesValues }) {
   assertFinitePositive(rOem, 'OEM R25');
   assertFinitePositive(bOem, 'OEM Beta');
   assertFinitePositive(rTarget, 'Target resistance');
-  if (typeof rSeries !== 'number' || !Number.isFinite(rSeries) || rSeries < 0) {
-    throw new RangeError('rSeries must be a finite number >= 0.');
-  }
   if (!Array.isArray(seriesValues) || seriesValues.length === 0) {
     throw new RangeError('seriesValues must contain at least one nominal resistance.');
   }
@@ -317,8 +349,6 @@ export function findBestCombinations({ rOem, bOem, rTarget, rSeries, seriesValue
   const singles = [];
   const parallels = [];
   const seriesPairs = [];
-  const extSeriesParallels = [];
-  const extSeriesSingles = [];
 
   for (let i = 0; i < normalizedValues.length; i += 1) {
     const r1 = normalizedValues[i];
@@ -329,14 +359,6 @@ export function findBestCombinations({ rOem, bOem, rTarget, rSeries, seriesValue
       addonR25: r1,
       eqR25: r1,
       err: Math.abs(r1 - rTarget),
-    });
-
-    extSeriesSingles.push({
-      r1,
-      r2: null,
-      addonR25: r1,
-      eqR25: rOem + r1,
-      err: Math.abs(r1 - rSeries),
     });
 
     for (let j = i; j < normalizedValues.length; j += 1) {
@@ -359,29 +381,17 @@ export function findBestCombinations({ rOem, bOem, rTarget, rSeries, seriesValue
         eqR25: serEq,
         err: Math.abs(serEq - rTarget),
       });
-
-      extSeriesParallels.push({
-        r1,
-        r2,
-        addonR25: parEq,
-        eqR25: rOem + parEq,
-        err: Math.abs(parEq - rSeries),
-      });
     }
   }
 
   singles.sort(compareCandidates);
   parallels.sort(compareCandidates);
   seriesPairs.sort(compareCandidates);
-  extSeriesParallels.sort(compareCandidates);
-  extSeriesSingles.sort(compareCandidates);
 
   const bestPar = parallels[0];
   const secondPar = parallels[1] ?? parallels[0];
   const bestSer = seriesPairs[0];
   const bestSingle = singles[0];
-  const bestExtPar = extSeriesParallels[0];
-  const bestExtSingle = extSeriesSingles[0];
 
   function buildConfig({ id, title, shortTitle, mode, candidate, componentLabel }) {
     const errPct = ((candidate.eqR25 - rTarget) / rTarget) * 100;
@@ -436,22 +446,6 @@ export function findBestCombinations({ rOem, bOem, rTarget, rSeries, seriesValue
       mode: 'replace_single',
       candidate: bestSingle,
       componentLabel: `1x ${formatNominal(bestSingle.r1)} kΩ`,
-    }),
-    buildConfig({
-      id: 'ext_ser_par',
-      title: '5. External Module in SERIES with OEM IAT (2 NTCs Parallel)',
-      shortTitle: 'Ext. Series (2 NTC)',
-      mode: 'external_series_parallel',
-      candidate: bestExtPar,
-      componentLabel: `OEM IAT + (${formatNominal(bestExtPar.r1)} kΩ // ${formatNominal(bestExtPar.r2)} kΩ = ${bestExtPar.addonR25.toFixed(2)} kΩ)`,
-    }),
-    buildConfig({
-      id: 'ext_ser_single',
-      title: '6. External Module in SERIES with OEM IAT (Single NTC)',
-      shortTitle: 'Ext. Series (1 NTC)',
-      mode: 'external_series_single',
-      candidate: bestExtSingle,
-      componentLabel: `OEM IAT + 1x ${formatNominal(bestExtSingle.r1)} kΩ`,
     }),
   ];
 }
@@ -547,20 +541,184 @@ export function evaluateConfigAtTemp({ config, rOem, bOem, bTest, tempC }) {
 }
 
 /**
+ * Builds a custom bench-simulator configuration from user-owned NTC resistor values.
+ * @param {{
+ *   mode: 'replace_parallel'|'replace_series'|'replace_single'|'external_series_parallel'|'external_series_single',
+ *   r1: number,
+ *   r2?: number|null,
+ *   rOem: number,
+ *   bOem: number,
+ *   rTarget: number
+ * }} params
+ */
+export function buildCustomConfig({ mode, r1, r2 = null, rOem, bOem, rTarget }) {
+  assertFinitePositive(rOem, 'OEM R25');
+  assertFinitePositive(bOem, 'OEM Beta');
+  assertFinitePositive(rTarget, 'Target resistance');
+  assertFinitePositive(r1, 'Custom NTC R1');
+
+  const needsPair =
+    mode === 'replace_parallel' ||
+    mode === 'replace_series' ||
+    mode === 'external_series_parallel';
+
+  let normR1 = r1;
+  let normR2 = null;
+
+  if (needsPair) {
+    assertFinitePositive(r2, 'Custom NTC R2');
+    if (r1 <= r2) {
+      normR1 = r1;
+      normR2 = r2;
+    } else {
+      normR1 = r2;
+      normR2 = r1;
+    }
+  }
+
+  let addonR25;
+  let eqR25;
+  let componentLabel;
+
+  switch (mode) {
+    case 'replace_parallel':
+      addonR25 = (normR1 * normR2) / (normR1 + normR2);
+      eqR25 = addonR25;
+      componentLabel = `${formatNominal(normR1)} kΩ // ${formatNominal(normR2)} kΩ`;
+      break;
+    case 'replace_series':
+      addonR25 = normR1 + normR2;
+      eqR25 = addonR25;
+      componentLabel = `${formatNominal(normR1)} kΩ + ${formatNominal(normR2)} kΩ`;
+      break;
+    case 'replace_single':
+      addonR25 = normR1;
+      eqR25 = normR1;
+      componentLabel = `1x ${formatNominal(normR1)} kΩ`;
+      break;
+    case 'external_series_parallel':
+      addonR25 = (normR1 * normR2) / (normR1 + normR2);
+      eqR25 = rOem + addonR25;
+      componentLabel = `OEM IAT + (${formatNominal(normR1)} kΩ // ${formatNominal(normR2)} kΩ = ${addonR25.toFixed(2)} kΩ)`;
+      break;
+    case 'external_series_single':
+      addonR25 = normR1;
+      eqR25 = rOem + normR1;
+      componentLabel = `OEM IAT + 1x ${formatNominal(normR1)} kΩ`;
+      break;
+    default:
+      throw new Error(`Unsupported custom configuration mode: ${String(mode)}`);
+  }
+
+  const errPct = ((eqR25 - rTarget) / rTarget) * 100;
+  const tEcu25 = temperatureFromResistance(eqR25, rOem, bOem);
+  const actualGainPct = fuelEnrichmentPct(T_REF_C, tEcu25);
+
+  return {
+    id: 'custom_sim',
+    title: 'Custom NTC Bench Simulation (Owned Parts)',
+    shortTitle: 'Custom NTC',
+    mode,
+    r1: normR1,
+    r2: normR2,
+    addonR25,
+    eqR25,
+    errPct,
+    severity: classifyErrorSeverity(errPct),
+    actualGainPct,
+    componentLabel,
+  };
+}
+
+/**
+ * Evaluates resistance and enrichment tolerance bounds around a simulated row.
+ * @param {{ tempC: number, rTotal: number }} row
+ * @param {number} tolPct
+ * @param {number} rOem
+ * @param {number} bOem
+ * @returns {{ rMin: number, rMax: number, gainMinPct: number, gainMaxPct: number }|null}
+ */
+export function computeToleranceBand(row, tolPct, rOem, bOem) {
+  if (!Number.isFinite(tolPct) || tolPct <= 0) {
+    return null;
+  }
+  const rMin = row.rTotal * (1 - tolPct / 100);
+  const rMax = row.rTotal * (1 + tolPct / 100);
+  try {
+    const tEcuWarm = temperatureFromResistance(rMin, rOem, bOem);
+    const tEcuCold = temperatureFromResistance(rMax, rOem, bOem);
+    return {
+      rMin,
+      rMax,
+      gainMinPct: fuelEnrichmentPct(row.tempC, tEcuWarm),
+      gainMaxPct: fuelEnrichmentPct(row.tempC, tEcuCold),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Generates the multimeter bench verification table across a list of temperatures.
+ * Optionally attaches tolerance band bounds (rMin, rMax, gainMinPct, gainMaxPct).
  * @param {{
  *   config: { mode: string, r1: number, r2: number|null },
  *   rOem: number,
  *   bOem: number,
  *   bTest: number,
- *   temps?: readonly number[]
+ *   temps?: readonly number[],
+ *   tolPct?: number
  * }} params
  */
-export function generateTestTable({ config, rOem, bOem, bTest, temps = TEST_TEMPERATURES_C }) {
+export function generateTestTable({
+  config,
+  rOem,
+  bOem,
+  bTest,
+  temps = TEST_TEMPERATURES_C,
+  tolPct = 0,
+}) {
   if (!Array.isArray(temps) || temps.length === 0) {
     throw new RangeError('Test temperature list cannot be empty.');
   }
-  return temps.map((tempC) => evaluateConfigAtTemp({ config, rOem, bOem, bTest, tempC }));
+  return temps.map((tempC) => {
+    const row = evaluateConfigAtTemp({ config, rOem, bOem, bTest, tempC });
+    if (Number.isFinite(tolPct) && tolPct > 0) {
+      const band = computeToleranceBand(row, tolPct, rOem, bOem);
+      if (band) {
+        return { ...row, ...band };
+      }
+    }
+    return row;
+  });
+}
+
+/**
+ * Evaluates non-blocking safety warnings for extreme enrichment or cold ECU readings.
+ * @param {{ gainPct: number, testRows: Array<{ tempC: number, tEcuC: number }> }} params
+ * @returns {Array<{ code: 'high_enrichment'|'low_ecu_temp', gainPct?: number, tempC?: number, tEcuC?: number }>}
+ */
+export function evaluateSafetyWarnings({ gainPct, testRows }) {
+  const warnings = [];
+  if (Number.isFinite(gainPct) && gainPct > SAFETY_LIMITS.highGainPct) {
+    warnings.push({ code: 'high_enrichment', gainPct });
+  }
+  if (Array.isArray(testRows) && testRows.length > 0) {
+    let coldest = testRows[0];
+    for (let i = 1; i < testRows.length; i += 1) {
+      if (testRows[i].tEcuC < coldest.tEcuC) {
+        coldest = testRows[i];
+      }
+    }
+    if (coldest.tEcuC < SAFETY_LIMITS.lowEcuTempC) {
+      warnings.push({
+        code: 'low_ecu_temp',
+        tempC: coldest.tempC,
+        tEcuC: coldest.tEcuC,
+      });
+    }
+  }
+  return warnings;
 }
 
 /**
@@ -672,4 +830,294 @@ export function formatSigned(value, decimals = 2) {
     return '—';
   }
   return `${value >= 0 ? '+' : ''}${value.toFixed(decimals)}`;
+}
+
+/**
+ * Snaps a slider enrichment value to the nearest preset level if within threshold.
+ * @param {number} rawGain
+ * @param {number} [threshold=0.2]
+ * @returns {{ value: number, snapped: boolean, presetId: string|null }}
+ */
+export function snapGainToPreset(rawGain, threshold = 0.2) {
+  if (typeof rawGain !== 'number' || !Number.isFinite(rawGain)) {
+    return { value: 7.2, snapped: false, presetId: null };
+  }
+  let nearest = ENRICHMENT_LEVELS[0];
+  let minDist = Math.abs(rawGain - nearest.gain);
+  for (let i = 1; i < ENRICHMENT_LEVELS.length; i += 1) {
+    const dist = Math.abs(rawGain - ENRICHMENT_LEVELS[i].gain);
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = ENRICHMENT_LEVELS[i];
+    }
+  }
+  if (minDist <= threshold + 1e-9) {
+    return { value: nearest.gain, snapped: true, presetId: nearest.id };
+  }
+  return { value: Number(rawGain.toFixed(1)), snapped: false, presetId: null };
+}
+
+/**
+ * Selects the closest commercial NTC Beta value from a list of market-available options,
+ * breaking ties toward easier-to-source Betas (lower priority number).
+ * @param {number} bIdeal
+ * @param {readonly Array<{ value: number, priority?: number, availability?: string }>} [marketBetas=WIZARD_MARKET_BETAS]
+ * @returns {{
+ *   recommendedBeta: number,
+ *   recommendedAvailability: string,
+ *   easyBeta: number,
+ *   isEasySame: boolean
+ * }}
+ */
+export function recommendBetaForSensor(bIdeal, marketBetas = WIZARD_MARKET_BETAS) {
+  assertFinitePositive(bIdeal, 'Ideal Beta');
+  if (!Array.isArray(marketBetas) || marketBetas.length === 0) {
+    throw new RangeError('marketBetas must contain at least one Beta option.');
+  }
+
+  let best = marketBetas[0];
+  let bestDist = Math.abs(best.value - bIdeal);
+  let bestPriority = best.priority ?? 99;
+
+  for (let i = 1; i < marketBetas.length; i += 1) {
+    const item = marketBetas[i];
+    const dist = Math.abs(item.value - bIdeal);
+    const priority = item.priority ?? 99;
+    if (dist < bestDist - 1e-9 || (Math.abs(dist - bestDist) <= 1e-9 && priority < bestPriority)) {
+      best = item;
+      bestDist = dist;
+      bestPriority = priority;
+    }
+  }
+
+  const easyBeta = WIZARD_RULES.easyBeta;
+  return {
+    recommendedBeta: best.value,
+    recommendedAvailability: best.availability ?? 'common',
+    easyBeta,
+    isEasySame: best.value === easyBeta,
+  };
+}
+
+/**
+ * Builds a complete, beginner-friendly replacement recommendation for the Guided Wizard.
+ * Applies the single-vs-parallel error threshold and the balanced-pair ratio filter
+ * with a safety fallback so accuracy is never sacrificed silently.
+ * @param {{
+ *   rOem: number,
+ *   bOem: number,
+ *   gainPct: number,
+ *   seriesValues: readonly number[],
+ *   preference?: 'simplest'|'single'|'precision',
+ *   rules?: typeof WIZARD_RULES,
+ *   marketBetas?: typeof WIZARD_MARKET_BETAS
+ * }} params
+ */
+export function buildSimpleRecommendation({
+  rOem,
+  bOem,
+  gainPct,
+  seriesValues,
+  preference = 'simplest',
+  rules = WIZARD_RULES,
+  marketBetas = WIZARD_MARKET_BETAS,
+}) {
+  assertFinitePositive(rOem, 'OEM R25');
+  assertFinitePositive(bOem, 'OEM Beta');
+  assertFinitePositive(gainPct, 'Fuel enrichment (%)');
+  if (!Array.isArray(seriesValues) || seriesValues.length === 0) {
+    throw new RangeError('seriesValues must contain at least one nominal resistance.');
+  }
+
+  const target = calculateTargetParams({ rOem, bOem, gainPct });
+  const rTarget = target.rTarget;
+
+  const normalizedValues = Array.from(
+    new Set(
+      seriesValues.map((val) => {
+        assertFinitePositive(val, 'NTC series value');
+        return val;
+      })
+    )
+  ).sort((a, b) => a - b);
+
+  const singles = [];
+  const rawParallels = [];
+  const balancedParallels = [];
+
+  for (let i = 0; i < normalizedValues.length; i += 1) {
+    const r1 = normalizedValues[i];
+    singles.push({
+      r1,
+      r2: null,
+      addonR25: r1,
+      eqR25: r1,
+      err: Math.abs(r1 - rTarget),
+    });
+
+    for (let j = i; j < normalizedValues.length; j += 1) {
+      const r2 = normalizedValues[j];
+      const parEq = (r1 * r2) / (r1 + r2);
+      const candidate = {
+        r1,
+        r2,
+        addonR25: parEq,
+        eqR25: parEq,
+        err: Math.abs(parEq - rTarget),
+      };
+      rawParallels.push(candidate);
+      if (r2 / r1 <= rules.maxPairRatio + 1e-9) {
+        balancedParallels.push(candidate);
+      }
+    }
+  }
+
+  singles.sort(compareCandidates);
+  rawParallels.sort(compareCandidates);
+  balancedParallels.sort(compareCandidates);
+
+  const buildOption = (id, mode, candidate) => {
+    const errPct = ((candidate.eqR25 - rTarget) / rTarget) * 100;
+    const tEcu25 = temperatureFromResistance(candidate.eqR25, rOem, bOem);
+    const actualGainPct = fuelEnrichmentPct(T_REF_C, tEcu25);
+    const ratio = candidate.r2 !== null ? candidate.r2 / candidate.r1 : 1;
+    const componentLabel = mode === 'replace_single'
+      ? `1x ${formatNominal(candidate.r1)} kΩ`
+      : `${formatNominal(candidate.r1)} kΩ // ${formatNominal(candidate.r2)} kΩ`;
+
+    return {
+      id,
+      mode,
+      r1: candidate.r1,
+      r2: candidate.r2,
+      addonR25: candidate.addonR25,
+      eqR25: candidate.eqR25,
+      errPct,
+      severity: classifyErrorSeverity(errPct),
+      actualGainPct,
+      ratio,
+      componentLabel,
+    };
+  };
+
+  const singleOption = buildOption('replace_single', 'replace_single', singles[0]);
+  const rawBestParOption = buildOption('replace_par_1', 'replace_parallel', rawParallels[0]);
+  const rawSecondPar = rawParallels[1] ?? rawParallels[0];
+  const balancedBestParOption = balancedParallels.length > 0
+    ? buildOption('replace_par_1', 'replace_parallel', balancedParallels[0])
+    : null;
+
+  let parallelOption = rawBestParOption;
+  let usedBalancedFilter = false;
+  let usedUnbalancedFallback = false;
+
+  const rawIsUnbalanced = rawBestParOption.ratio > rules.maxPairRatio + 1e-9;
+  if (rawIsUnbalanced) {
+    if (balancedBestParOption) {
+      const absBalancedErr = Math.abs(balancedBestParOption.errPct);
+      const absRawErr = Math.abs(rawBestParOption.errPct);
+      const withinAbsLimit = absBalancedErr <= rules.maxBalancedPairErrPct + 1e-9;
+      const withinDeltaLimit = (absBalancedErr - absRawErr) <= rules.maxBalancedErrorIncreasePct + 1e-9;
+
+      if (withinAbsLimit && withinDeltaLimit) {
+        parallelOption = balancedBestParOption;
+        usedBalancedFilter = true;
+      } else {
+        parallelOption = rawBestParOption;
+        usedUnbalancedFallback = true;
+      }
+    } else {
+      parallelOption = rawBestParOption;
+      usedUnbalancedFallback = true;
+    }
+  }
+
+  // Decide which target config id matches in Advanced mode
+  const matchesRawBestPar =
+    parallelOption.mode === 'replace_parallel' &&
+    parallelOption.r1 === rawParallels[0].r1 &&
+    parallelOption.r2 === rawParallels[0].r2;
+  const matchesSecondPar =
+    parallelOption.mode === 'replace_parallel' &&
+    parallelOption.r1 === rawSecondPar.r1 &&
+    parallelOption.r2 === rawSecondPar.r2;
+
+  let recommended;
+  let alternative;
+  if (preference === 'single') {
+    recommended = singleOption;
+    alternative = parallelOption;
+  } else if (preference === 'precision') {
+    recommended = parallelOption;
+    alternative = singleOption;
+  } else if (Math.abs(singleOption.errPct) <= rules.singleErrThresholdPct + 1e-9) {
+    recommended = singleOption;
+    alternative = parallelOption;
+  } else {
+    recommended = parallelOption;
+    alternative = singleOption;
+  }
+
+  let advancedConfigId = recommended.id;
+  let requiresCustomSim = false;
+  if (recommended.mode === 'replace_parallel') {
+    if (matchesRawBestPar) {
+      advancedConfigId = 'replace_par_1';
+    } else if (matchesSecondPar) {
+      advancedConfigId = 'replace_par_2';
+    } else {
+      advancedConfigId = 'custom_sim';
+      requiresCustomSim = true;
+    }
+  }
+
+  const betaChoice = recommendBetaForSensor(target.bIdeal, marketBetas);
+
+  const evalBetaProfile = (betaVal) => {
+    const rows = generateTestTable({
+      config: recommended,
+      rOem,
+      bOem,
+      bTest: betaVal,
+    });
+    const drift = computeThermalDrift(rows);
+    const row20 = evaluateConfigAtTemp({ config: recommended, rOem, bOem, bTest: betaVal, tempC: 20 });
+    const row25 = evaluateConfigAtTemp({ config: recommended, rOem, bOem, bTest: betaVal, tempC: 25 });
+    return {
+      beta: betaVal,
+      rows,
+      drift,
+      bench20: row20,
+      bench25: row25,
+    };
+  };
+
+  const recommendedBetaEval = evalBetaProfile(betaChoice.recommendedBeta);
+  const easyBetaEval = betaChoice.isEasySame
+    ? recommendedBetaEval
+    : evalBetaProfile(betaChoice.easyBeta);
+
+  const warnings = evaluateSafetyWarnings({
+    gainPct,
+    testRows: recommendedBetaEval.rows,
+  });
+
+  return {
+    target,
+    preference,
+    recommended,
+    alternative,
+    singleOption,
+    parallelOption,
+    rawBestParOption,
+    usedBalancedFilter,
+    usedUnbalancedFallback,
+    advancedConfigId,
+    requiresCustomSim,
+    betaChoice,
+    recommendedBetaEval,
+    easyBetaEval,
+    warnings,
+    rules,
+  };
 }
