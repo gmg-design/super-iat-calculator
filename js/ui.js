@@ -10,8 +10,10 @@ import {
   ENRICHMENT_LEVELS,
   HIGHLIGHT_TEMPERATURES_C,
   INPUT_LIMITS,
+  OEM_PRESET_GROUPS,
   OEM_PRESETS,
   SERIES_CATALOG,
+  TOLERANCE_OPTIONS,
 } from './constants.js';
 import {
   formatValidationError,
@@ -21,15 +23,20 @@ import {
   getConfigTitle,
   getLevelSummary,
   getLevelText,
+  getPresetGroupLabel,
   getPresetLabel,
+  getPresetShortName,
   getSeriesLabel,
   normalizeLang,
   t,
 } from './i18n.js';
 import {
+  buildCustomConfig,
   calculateTargetParams,
   computeThermalDrift,
+  deriveOemFromTwoPoints,
   deriveR25FromMeasurement,
+  evaluateSafetyWarnings,
   findBestCombinations,
   findMatchingPreset,
   formatNominal,
@@ -46,11 +53,84 @@ const VALID_CONFIG_IDS = new Set([
   'replace_par_2',
   'replace_ser_1',
   'replace_single',
-  'ext_ser_par',
-  'ext_ser_single',
+  'custom_sim',
+]);
+const VALID_CUSTOM_MODES = new Set([
+  'replace_parallel',
+  'replace_series',
+  'replace_single',
 ]);
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const ICON_PATHS = Object.freeze({
+  copy: [
+    ['rect', { x: '9', y: '9', width: '13', height: '13', rx: '2' }],
+    ['path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }],
+  ],
+  print: [
+    ['polyline', { points: '6 9 6 2 18 2 18 9' }],
+    ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }],
+    ['rect', { x: '6', y: '14', width: '12', height: '8' }],
+  ],
+  check: [
+    ['polyline', { points: '20 6 9 17 4 12' }],
+  ],
+  restart: [
+    ['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }],
+    ['polyline', { points: '3 3 3 8 8 8' }],
+  ],
+  arrowLeft: [
+    ['line', { x1: '19', y1: '12', x2: '5', y2: '12' }],
+    ['polyline', { points: '12 19 5 12 12 5' }],
+  ],
+  arrowRight: [
+    ['line', { x1: '5', y1: '12', x2: '19', y2: '12' }],
+    ['polyline', { points: '12 5 19 12 12 19' }],
+  ],
+});
+
+/**
+ * Creates a crisp inline SVG icon via DOM namespace APIs (zero innerHTML).
+ * @param {keyof typeof ICON_PATHS} name
+ * @param {string} [className='ui-icon']
+ * @returns {SVGSVGElement}
+ */
+export function createUiIcon(name, className = 'ui-icon') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const shapes = ICON_PATHS[name] ?? [];
+  for (const [tag, attrs] of shapes) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, v);
+    }
+    svg.appendChild(node);
+  }
+  return svg;
+}
+
+/**
+ * Sets button label text while preserving nested SVG icons.
+ * @param {HTMLElement|null} btnEl
+ * @param {string} text
+ */
+function setButtonLabel(btnEl, text) {
+  if (!btnEl) return;
+  const label = btnEl.querySelector('.btn-label, .btn-label-keep');
+  if (label) {
+    label.textContent = text;
+  } else {
+    btnEl.textContent = text;
+  }
+}
+
 let lastRenderSnapshot = null;
+let deriveFeedbackState = null;
+let activeSelectConfigHandler = null;
+let shareResetTimer = null;
+let copyPartsResetTimer = null;
 
 /**
  * Safely reads a key from localStorage.
@@ -151,6 +231,27 @@ export function readStateFromUrl(search) {
     overrides.chartMode = mParam;
   }
 
+  const tolParam = Number.parseInt(params.get('tol') ?? '', 10);
+  if (TOLERANCE_OPTIONS.includes(tolParam)) {
+    overrides.tolerancePct = tolParam;
+  }
+
+  if (params.get('cs') === '1') {
+    overrides.customSimEnabled = true;
+    const cmParam = params.get('cm');
+    if (cmParam && VALID_CUSTOM_MODES.has(cmParam)) {
+      overrides.customSimMode = cmParam;
+    }
+    const cr1Param = Number.parseFloat(params.get('cr1') ?? '');
+    if (Number.isFinite(cr1Param) && cr1Param > 0 && cr1Param <= 500) {
+      overrides.customSimR1 = cr1Param;
+    }
+    const cr2Param = Number.parseFloat(params.get('cr2') ?? '');
+    if (Number.isFinite(cr2Param) && cr2Param > 0 && cr2Param <= 500) {
+      overrides.customSimR2 = cr2Param;
+    }
+  }
+
   return { overrides, hasExplicitLang };
 }
 
@@ -173,6 +274,17 @@ export function buildShareUrl(state) {
     params.set('bt', String(state.bTestCustom));
   }
   params.set('m', state.chartMode);
+  if (state.tolerancePct > 0) {
+    params.set('tol', String(state.tolerancePct));
+  }
+  if (state.customSimEnabled) {
+    params.set('cs', '1');
+    params.set('cm', state.customSimMode);
+    params.set('cr1', String(state.customSimR1));
+    if (state.customSimMode === 'replace_parallel' || state.customSimMode === 'replace_series') {
+      params.set('cr2', String(state.customSimR2));
+    }
+  }
   url.search = params.toString();
   return url.toString();
 }
@@ -191,10 +303,15 @@ export function applyTheme(theme, lang) {
     logo.setAttribute('src', safeTheme === 'light' ? './assets/gmg-logo.svg' : './assets/gmg-logo-dark.svg');
   }
 
+  document.querySelector('meta[name="theme-color"]')?.setAttribute(
+    'content',
+    safeTheme === 'light' ? '#f1f5f9' : '#0f172a'
+  );
+
   const themeBtn = document.getElementById('btn_theme');
   if (themeBtn) {
     themeBtn.setAttribute('aria-pressed', String(safeTheme === 'light'));
-    themeBtn.textContent = t(lang, safeTheme === 'light' ? 'themeToDark' : 'themeToLight');
+    setButtonLabel(themeBtn, t(lang, safeTheme === 'light' ? 'themeToDark' : 'themeToLight'));
   }
 }
 
@@ -269,6 +386,17 @@ export function applyLanguage(lang, bIdeal = null) {
 
   // Rebuild select option labels while preserving selected values
   populateLocalizedSelects(locale, bIdeal);
+
+  // Re-translate any active multimeter R25 feedback message
+  renderDeriveFeedback(locale);
+
+  // Sync derive button label with active 1-pt / 2-pt mode
+  const btnDerive = document.getElementById('btn_derive');
+  const btn2pt = document.getElementById('derive_btn_2pt');
+  if (btnDerive) {
+    const is2pt = btn2pt?.classList.contains('is-active') ?? false;
+    btnDerive.textContent = t(locale, is2pt ? 'derive2ptBtn' : 'deriveBtn');
+  }
 }
 
 /**
@@ -280,13 +408,19 @@ export function populateLocalizedSelects(lang, bIdeal = null) {
   const presetSelect = document.getElementById('preset');
   if (presetSelect) {
     const prev = presetSelect.value;
-    const options = OEM_PRESETS.map((item) => {
-      const opt = document.createElement('option');
-      opt.value = item.id;
-      opt.textContent = getPresetLabel(lang, item.id);
-      return opt;
+    const groups = OEM_PRESET_GROUPS.map((group) => {
+      const optgroup = document.createElement('optgroup');
+      optgroup.label = getPresetGroupLabel(lang, group.id);
+      const groupItems = OEM_PRESETS.filter((item) => item.group === group.id);
+      for (const item of groupItems) {
+        const opt = document.createElement('option');
+        opt.value = item.id;
+        opt.textContent = getPresetLabel(lang, item.id);
+        optgroup.appendChild(opt);
+      }
+      return optgroup;
     });
-    presetSelect.replaceChildren(...options);
+    presetSelect.replaceChildren(...groups);
     if (prev && OEM_PRESETS.some((item) => item.id === prev)) {
       presetSelect.value = prev;
     }
@@ -341,6 +475,27 @@ export function resolveBTest(state, bIdeal) {
 }
 
 /**
+ * Enables the multimeter calibration section only when the 'custom' preset is active.
+ * @param {typeof DEFAULT_STATE} state
+ */
+export function syncDeriveSectionState(state) {
+  const isCustom = state.presetId === 'custom';
+  const sectionEl = document.getElementById('derive_section');
+  const fieldsetEl = document.getElementById('derive_fieldset');
+  const hintEl = document.getElementById('derive_disabled_hint');
+
+  if (sectionEl) {
+    sectionEl.classList.toggle('is-disabled', !isCustom);
+  }
+  if (fieldsetEl) {
+    fieldsetEl.disabled = !isCustom;
+  }
+  if (hintEl) {
+    hintEl.hidden = isCustom;
+  }
+}
+
+/**
  * Syncs input controls with the state object.
  * @param {typeof DEFAULT_STATE} state
  */
@@ -349,19 +504,58 @@ export function syncControlsFromState(state) {
   const rOemEl = document.getElementById('r_oem');
   const bOemEl = document.getElementById('b_oem');
   const gainEl = document.getElementById('gain');
+  const gainNumEl = document.getElementById('gain_num');
   const seriesEl = document.getElementById('series_select');
   const betaPresetEl = document.getElementById('b_test_preset');
   const betaCustomEl = document.getElementById('b_test_custom');
   const betaCustomWrap = document.getElementById('b_test_custom_wrap');
+  const tolEl = document.getElementById('tol_select');
+  const customSimToggle = document.getElementById('custom_sim_toggle');
+  const customSimFields = document.getElementById('custom_sim_fields');
+  const customSimMode = document.getElementById('custom_sim_mode');
+  const customSimR1 = document.getElementById('custom_sim_r1');
+  const customSimR2 = document.getElementById('custom_sim_r2');
+  const customSimR2Wrap = document.getElementById('custom_sim_r2_wrap');
+  const deriveBtn1pt = document.getElementById('derive_btn_1pt');
+  const deriveBtn2pt = document.getElementById('derive_btn_2pt');
+  const deriveRow2 = document.getElementById('derive_row_2');
+  const btnDerive = document.getElementById('btn_derive');
 
   if (presetEl) presetEl.value = state.presetId;
   if (rOemEl && document.activeElement !== rOemEl) rOemEl.value = String(state.rOem);
   if (bOemEl && document.activeElement !== bOemEl) bOemEl.value = String(state.bOem);
   if (gainEl) gainEl.value = String(state.gainPct);
+  if (gainNumEl && document.activeElement !== gainNumEl) gainNumEl.value = state.gainPct.toFixed(1);
   if (seriesEl) seriesEl.value = state.seriesKey;
   if (betaPresetEl) betaPresetEl.value = state.betaPreset;
   if (betaCustomEl && document.activeElement !== betaCustomEl) betaCustomEl.value = String(state.bTestCustom);
   if (betaCustomWrap) betaCustomWrap.hidden = state.betaPreset !== 'custom';
+  if (tolEl) tolEl.value = String(state.tolerancePct ?? 0);
+
+  if (customSimToggle) customSimToggle.checked = Boolean(state.customSimEnabled);
+  if (customSimFields) customSimFields.hidden = !state.customSimEnabled;
+  if (customSimMode) customSimMode.value = state.customSimMode;
+  if (customSimR1 && document.activeElement !== customSimR1) customSimR1.value = String(state.customSimR1);
+  if (customSimR2 && document.activeElement !== customSimR2) customSimR2.value = String(state.customSimR2);
+  if (customSimR2Wrap) {
+    customSimR2Wrap.hidden = state.customSimMode === 'replace_single';
+  }
+
+  const is2pt = state.deriveMode === '2pt';
+  if (deriveBtn1pt) {
+    deriveBtn1pt.classList.toggle('is-active', !is2pt);
+    deriveBtn1pt.setAttribute('aria-pressed', String(!is2pt));
+  }
+  if (deriveBtn2pt) {
+    deriveBtn2pt.classList.toggle('is-active', is2pt);
+    deriveBtn2pt.setAttribute('aria-pressed', String(is2pt));
+  }
+  if (deriveRow2) deriveRow2.hidden = !is2pt;
+  if (btnDerive) {
+    btnDerive.textContent = t(normalizeLang(state.lang), is2pt ? 'derive2ptBtn' : 'deriveBtn');
+  }
+
+  syncDeriveSectionState(state);
 }
 
 /**
@@ -413,6 +607,45 @@ function renderMatchTable({ configs, selectedConfigId, lang, onSelectConfig }) {
   const tbody = document.getElementById('match_tbody');
   if (!tbody) return;
 
+  activeSelectConfigHandler = onSelectConfig;
+
+  const canUpdateInPlace =
+    tbody.children.length === configs.length &&
+    configs.every((cfg, idx) => tbody.children[idx]?.dataset?.configId === cfg.id);
+
+  if (canUpdateInPlace) {
+    configs.forEach((cfg, idx) => {
+      const tr = tbody.children[idx];
+      const isSelected = cfg.id === selectedConfigId;
+      tr.className = isSelected ? 'config-row is-selected' : 'config-row';
+
+      const radio = tr.querySelector('input[type="radio"]');
+      if (radio) {
+        radio.checked = isSelected;
+        radio.setAttribute('aria-label', t(lang, 'selectConfigAria', { title: getConfigTitle(lang, cfg.id) }));
+      }
+
+      const titleEl = tr.querySelector('.js-title');
+      if (titleEl) titleEl.textContent = getConfigTitle(lang, cfg.id);
+
+      const badgeEl = tr.querySelector('.js-badge');
+      if (badgeEl) {
+        badgeEl.className = `js-badge ${severityBadgeClass(cfg.severity)}`;
+        badgeEl.textContent = getConfigComponentLabel(lang, cfg);
+      }
+
+      const eqEl = tr.querySelector('.js-eq');
+      if (eqEl) eqEl.textContent = `${formatResistance(cfg.eqR25, 2)} kΩ`;
+
+      const errEl = tr.querySelector('.js-err');
+      if (errEl) errEl.textContent = `${formatSigned(cfg.errPct, 2)}%`;
+
+      const gainEl = tr.querySelector('.js-gain');
+      if (gainEl) gainEl.textContent = `${formatSigned(cfg.actualGainPct, 2)}%`;
+    });
+    return;
+  }
+
   const rows = configs.map((cfg) => {
     const isSelected = cfg.id === selectedConfigId;
     const tr = document.createElement('tr');
@@ -427,35 +660,39 @@ function renderMatchTable({ configs, selectedConfigId, lang, onSelectConfig }) {
     radio.value = cfg.id;
     radio.checked = isSelected;
     radio.setAttribute('aria-label', t(lang, 'selectConfigAria', { title: getConfigTitle(lang, cfg.id) }));
-    radio.addEventListener('change', () => onSelectConfig(cfg.id));
+    radio.addEventListener('change', () => activeSelectConfigHandler?.(cfg.id));
     tdRadio.appendChild(radio);
 
     // Title column
     const tdTitle = document.createElement('td');
     const titleStrong = document.createElement('strong');
+    titleStrong.className = 'js-title';
     titleStrong.textContent = getConfigTitle(lang, cfg.id);
     tdTitle.appendChild(titleStrong);
 
     // Components column
     const tdComp = document.createElement('td');
     const badge = document.createElement('span');
-    badge.className = severityBadgeClass(cfg.severity);
+    badge.className = `js-badge ${severityBadgeClass(cfg.severity)}`;
     badge.textContent = getConfigComponentLabel(lang, cfg);
     tdComp.appendChild(badge);
 
     // Equivalent R25 column
     const tdEq = document.createElement('td');
     const eqStrong = document.createElement('strong');
+    eqStrong.className = 'js-eq';
     eqStrong.textContent = `${formatResistance(cfg.eqR25, 2)} kΩ`;
     tdEq.appendChild(eqStrong);
 
     // Error vs Target column
     const tdErr = document.createElement('td');
+    tdErr.className = 'js-err';
     tdErr.textContent = `${formatSigned(cfg.errPct, 2)}%`;
 
     // Actual Fuel Gain column
     const tdGain = document.createElement('td');
     const gainStrong = document.createElement('strong');
+    gainStrong.className = 'js-gain';
     gainStrong.textContent = `${formatSigned(cfg.actualGainPct, 2)}%`;
     tdGain.appendChild(gainStrong);
 
@@ -463,7 +700,7 @@ function renderMatchTable({ configs, selectedConfigId, lang, onSelectConfig }) {
 
     tr.addEventListener('click', (evt) => {
       if (evt.target !== radio) {
-        onSelectConfig(cfg.id);
+        activeSelectConfigHandler?.(cfg.id);
       }
     });
 
@@ -479,7 +716,7 @@ function renderMatchTable({ configs, selectedConfigId, lang, onSelectConfig }) {
  * @param {{ mode: string, r1: number, r2: number|null }} config
  * @returns {Array<{ key: string, label: string, format: (row: any) => string, cellClass?: string }>}
  */
-function buildTestColumns(lang, config) {
+function buildTestColumns(lang, config, tolPct = 0) {
   const r1Nom = formatNominal(config.r1);
   const r2Nom = config.r2 !== null && config.r2 !== undefined ? formatNominal(config.r2) : '';
 
@@ -563,6 +800,17 @@ function buildTestColumns(lang, config) {
     );
   }
 
+  if (Number.isFinite(tolPct) && tolPct > 0) {
+    baseCols.push({
+      key: 'tolRange',
+      label: t(lang, 'thTolRange', { tol: tolPct }),
+      format: (row) =>
+        Number.isFinite(row.rMin) && Number.isFinite(row.rMax)
+          ? `${formatResistance(row.rMin, 2)}–${formatResistance(row.rMax, 2)}`
+          : '—',
+    });
+  }
+
   baseCols.push(
     {
       key: 'tEcuC',
@@ -585,10 +833,11 @@ function buildTestColumns(lang, config) {
  * @param {{
  *   rows: ReturnType<typeof generateTestTable>,
  *   config: { id: string, mode: string, r1: number, r2: number|null, addonR25: number },
- *   lang: string
+ *   lang: string,
+ *   tolPct?: number
  * }} params
  */
-function renderTestTable({ rows, config, lang }) {
+function renderTestTable({ rows, config, lang, tolPct = 0 }) {
   const thead = document.getElementById('test_thead');
   const tbody = document.getElementById('test_tbody');
   const badgeEl = document.getElementById('active_config_badge');
@@ -600,7 +849,7 @@ function renderTestTable({ rows, config, lang }) {
     badgeEl.textContent = `${t(lang, 'activeConfigPrefix')} ${shortName} (${compLabel})`;
   }
 
-  const columns = buildTestColumns(lang, config);
+  const columns = buildTestColumns(lang, config, tolPct);
 
   const headTr = document.createElement('tr');
   for (const col of columns) {
@@ -664,6 +913,7 @@ export function renderApp(state, { onSelectConfig }) {
   });
 
   renderValidationErrors(locale, validation.errors);
+  syncDeriveSectionState(state);
   if (!validation.valid) {
     return;
   }
@@ -688,23 +938,63 @@ export function renderApp(state, { onSelectConfig }) {
     rOem: state.rOem,
     bOem: state.bOem,
     rTarget: target.rTarget,
-    rSeries: target.rSeries,
     seriesValues: seriesEntry.values,
   });
+
+  // Optional owned-parts custom simulator row
+  const customFeedbackEl = document.getElementById('custom_sim_feedback');
+  if (state.customSimEnabled) {
+    try {
+      const customCfg = buildCustomConfig({
+        mode: state.customSimMode,
+        r1: state.customSimR1,
+        r2: state.customSimR2,
+        rOem: state.rOem,
+        bOem: state.bOem,
+        rTarget: target.rTarget,
+      });
+      configs.push(customCfg);
+      if (customFeedbackEl) {
+        customFeedbackEl.textContent = '';
+        customFeedbackEl.hidden = true;
+      }
+    } catch {
+      if (customFeedbackEl) {
+        customFeedbackEl.textContent = t(locale, 'customSimInvalid');
+        customFeedbackEl.hidden = false;
+      }
+    }
+  } else if (customFeedbackEl) {
+    customFeedbackEl.textContent = '';
+    customFeedbackEl.hidden = true;
+  }
 
   const activeConfig = configs.find((cfg) => cfg.id === state.selectedConfigId) ?? configs[0];
   state.selectedConfigId = activeConfig.id;
 
   const bTest = resolveBTest(state, target.bIdeal);
+  const tolPct = Number.isFinite(state.tolerancePct) ? state.tolerancePct : 0;
   const testRows = generateTestTable({
     config: activeConfig,
     rOem: state.rOem,
     bOem: state.bOem,
     bTest,
+    tolPct,
   });
   const drift = computeThermalDrift(testRows);
 
-  // Update enrichment readout & level buttons
+  // Render non-blocking safety warnings
+  renderSafetyWarnings(locale, evaluateSafetyWarnings({ gainPct: state.gainPct, testRows }));
+
+  // Update enrichment readout, numeric readout & level buttons
+  const gainEl = document.getElementById('gain');
+  if (gainEl && document.activeElement !== gainEl) {
+    gainEl.value = String(state.gainPct);
+  }
+  const gainNumEl = document.getElementById('gain_num');
+  if (gainNumEl && document.activeElement !== gainNumEl) {
+    gainNumEl.value = state.gainPct.toFixed(1);
+  }
   const gainLbl = document.getElementById('gain_lbl');
   if (gainLbl) {
     gainLbl.textContent = `+${state.gainPct.toFixed(1)}% (${getLevelSummary(locale, state.gainPct)})`;
@@ -734,7 +1024,6 @@ export function renderApp(state, { onSelectConfig }) {
   setTxt('kpi_b_target', `${target.bIdeal} K`);
   setTxt('kpi_dt', `${target.deltaTC.toFixed(1)} °C`);
   setTxt('kpi_afr', `${target.afr.toFixed(2)} : 1`);
-  setTxt('kpi_r_series', `${target.rSeries.toFixed(2)} kΩ`);
 
   // Render Table 3
   renderMatchTable({
@@ -763,6 +1052,7 @@ export function renderApp(state, { onSelectConfig }) {
       bTest,
       viewMode: state.chartMode,
       lang: locale,
+      tolPct,
     });
   }
 
@@ -771,7 +1061,37 @@ export function renderApp(state, { onSelectConfig }) {
     rows: testRows,
     config: activeConfig,
     lang: locale,
+    tolPct,
   });
+
+  // Update catalog badge in simulation bar
+  const catalogBadgeEl = document.getElementById('active_catalog_badge');
+  if (catalogBadgeEl) {
+    const catShortMap = { e6: 'E6', commercial: 'Commercial', e12: 'E12', e24: 'E24' };
+    const catShort = catShortMap[seriesEntry.id] ?? seriesEntry.id.toUpperCase();
+    catalogBadgeEl.textContent = `${t(locale, 'catalogBadgePrefix')} ${catShort}`;
+  }
+
+  // Update active detent tick highlight on slider
+  for (const mark of document.querySelectorAll('.detent-mark')) {
+    const val = Number.parseFloat(mark.getAttribute('data-gain') ?? '');
+    mark.classList.toggle('is-active', Number.isFinite(val) && Math.abs(state.gainPct - val) < 0.15);
+  }
+
+  // Update mobile sticky summary bar
+  setTxt('sticky_comp_val', getConfigComponentLabel(locale, activeConfig));
+  setTxt('sticky_beta_val', `B=${bTest}K`);
+  const stickyErrEl = document.getElementById('sticky_err_badge');
+  if (stickyErrEl) {
+    stickyErrEl.className = severityBadgeClass(activeConfig.severity);
+    stickyErrEl.textContent = `${formatSigned(activeConfig.errPct, 2)}%`;
+  }
+
+  // Update print-only A4 summary header
+  setTxt('print_oem_val', `${state.rOem.toFixed(2)} kΩ / B=${state.bOem} K (${getPresetShortName(locale, state.presetId)})`);
+  setTxt('print_target_val', `+${target.gainPct.toFixed(1)}% (R25 ${target.rTarget.toFixed(2)} kΩ, AFR ${target.afr.toFixed(2)}:1)`);
+  setTxt('print_setup_val', `${getConfigShortTitle(locale, activeConfig.id)} — ${getConfigComponentLabel(locale, activeConfig)}`);
+  setTxt('print_beta_val', `${bTest} K${tolPct > 0 ? ` (±${tolPct}%)` : ''}`);
 
   lastRenderSnapshot = {
     state: { ...state },
@@ -783,7 +1103,97 @@ export function renderApp(state, { onSelectConfig }) {
 }
 
 /**
- * Handles deriving OEM R25 from an ambient multimeter resistance reading.
+ * Renders non-blocking safety warnings in Card 2.
+ * @param {string} lang
+ * @param {Array<{ code: string, gainPct?: number, tempC?: number, tEcuC?: number }>} warnings
+ */
+function renderSafetyWarnings(lang, warnings) {
+  const box = document.getElementById('safety_warnings');
+  const list = document.getElementById('safety_warnings_list');
+  if (!box || !list) return;
+
+  if (warnings.length === 0) {
+    box.hidden = true;
+    list.replaceChildren();
+    return;
+  }
+
+  const items = warnings.map((w) => {
+    const li = document.createElement('li');
+    if (w.code === 'high_enrichment') {
+      li.textContent = t(lang, 'warnHighEnrichment', { gain: w.gainPct.toFixed(1) });
+    } else if (w.code === 'low_ecu_temp') {
+      li.textContent = t(lang, 'warnLowEcuTemp', {
+        temp: w.tempC,
+        ecu: w.tEcuC.toFixed(1),
+      });
+    }
+    return li;
+  });
+
+  list.replaceChildren(...items);
+  box.hidden = false;
+}
+
+/**
+ * Renders the current R25 derivation feedback message in the active locale.
+ * @param {string} lang
+ */
+export function renderDeriveFeedback(lang) {
+  const feedbackEl = document.getElementById('derive_feedback');
+  if (!feedbackEl) return;
+
+  if (!deriveFeedbackState) {
+    feedbackEl.textContent = '';
+    feedbackEl.className = 'derive-feedback';
+    return;
+  }
+
+  const locale = normalizeLang(lang);
+  let text = '';
+  if (deriveFeedbackState.key === 'deriveSuccess') {
+    text = t(locale, 'deriveSuccess', {
+      r25: deriveFeedbackState.r25 ?? '',
+      preset: getPresetShortName(locale, deriveFeedbackState.presetId ?? 'custom'),
+    });
+  } else if (deriveFeedbackState.key === 'derive2ptSuccess') {
+    text = t(locale, 'derive2ptSuccess', {
+      r25: deriveFeedbackState.r25 ?? '',
+      beta: deriveFeedbackState.beta ?? '',
+      preset: getPresetShortName(locale, deriveFeedbackState.presetId ?? 'custom'),
+    });
+  } else if (deriveFeedbackState.key === 'derive2ptError') {
+    text = t(locale, 'derive2ptError', {
+      bMin: INPUT_LIMITS.bOemMin,
+      bMax: INPUT_LIMITS.bOemMax,
+    });
+  } else if (deriveFeedbackState.key === 'deriveRangeError') {
+    text = t(locale, 'deriveRangeError', {
+      rMin: INPUT_LIMITS.measRMin,
+      rMax: INPUT_LIMITS.measRMax,
+      tMin: INPUT_LIMITS.measTMin,
+      tMax: INPUT_LIMITS.measTMax,
+      bMin: INPUT_LIMITS.bOemMin,
+      bMax: INPUT_LIMITS.bOemMax,
+    });
+  } else {
+    text = t(locale, deriveFeedbackState.key);
+  }
+
+  feedbackEl.textContent = text;
+  feedbackEl.className = `derive-feedback is-${deriveFeedbackState.kind}`;
+}
+
+/**
+ * Clears any displayed multimeter R25 derivation feedback.
+ */
+export function clearDeriveFeedback() {
+  deriveFeedbackState = null;
+  renderDeriveFeedback('en');
+}
+
+/**
+ * Handles deriving OEM R25 (1-pt) or OEM R25 + Beta (2-pt) from multimeter readings.
  * @param {typeof DEFAULT_STATE} state
  * @param {() => void} onUpdated
  */
@@ -791,19 +1201,55 @@ export function handleDeriveOem(state, onUpdated) {
   const locale = normalizeLang(state.lang);
   const measREl = document.getElementById('meas_r');
   const measTEl = document.getElementById('meas_t');
-  const feedbackEl = document.getElementById('derive_feedback');
 
   const rawR = measREl ? Number.parseFloat(measREl.value) : Number.NaN;
   const rawT = measTEl ? Number.parseFloat(measTEl.value) : Number.NaN;
 
-  const setFeedback = (text, kind) => {
-    if (!feedbackEl) return;
-    feedbackEl.textContent = text;
-    feedbackEl.className = `derive-feedback is-${kind}`;
-  };
+  if (state.deriveMode === '2pt') {
+    const measR2El = document.getElementById('meas_r2');
+    const measT2El = document.getElementById('meas_t2');
+    const rawR2 = measR2El ? Number.parseFloat(measR2El.value) : Number.NaN;
+    const rawT2 = measT2El ? Number.parseFloat(measT2El.value) : Number.NaN;
+
+    if (!Number.isFinite(rawR) || !Number.isFinite(rawT) || !Number.isFinite(rawR2) || !Number.isFinite(rawT2)) {
+      deriveFeedbackState = { kind: 'error', key: 'derive2ptMissing' };
+      renderDeriveFeedback(locale);
+      return;
+    }
+
+    try {
+      const { r25, beta } = deriveOemFromTwoPoints(rawR, rawT, rawR2, rawT2);
+      const roundedR = Number(r25.toFixed(2));
+      state.rOem = roundedR;
+      state.bOem = beta;
+      state.presetId = findMatchingPreset(state.rOem, state.bOem);
+
+      const rOemEl = document.getElementById('r_oem');
+      const bOemEl = document.getElementById('b_oem');
+      const presetEl = document.getElementById('preset');
+      if (rOemEl) rOemEl.value = roundedR.toFixed(2);
+      if (bOemEl) bOemEl.value = String(beta);
+      if (presetEl) presetEl.value = state.presetId;
+
+      deriveFeedbackState = {
+        kind: 'success',
+        key: 'derive2ptSuccess',
+        r25: roundedR.toFixed(2),
+        beta: String(beta),
+        presetId: state.presetId,
+      };
+      renderDeriveFeedback(locale);
+      onUpdated();
+    } catch {
+      deriveFeedbackState = { kind: 'error', key: 'derive2ptError' };
+      renderDeriveFeedback(locale);
+    }
+    return;
+  }
 
   if (!Number.isFinite(rawR) || !Number.isFinite(rawT)) {
-    setFeedback(t(locale, 'deriveMissing'), 'error');
+    deriveFeedbackState = { kind: 'error', key: 'deriveMissing' };
+    renderDeriveFeedback(locale);
     return;
   }
 
@@ -818,31 +1264,29 @@ export function handleDeriveOem(state, onUpdated) {
     if (rOemEl) rOemEl.value = rounded.toFixed(2);
     if (presetEl) presetEl.value = state.presetId;
 
-    setFeedback(t(locale, 'deriveSuccess', { r25: rounded.toFixed(2) }), 'success');
+    deriveFeedbackState = {
+      kind: 'success',
+      key: 'deriveSuccess',
+      r25: rounded.toFixed(2),
+      presetId: state.presetId,
+    };
+    renderDeriveFeedback(locale);
     onUpdated();
   } catch {
-    setFeedback(
-      t(locale, 'deriveRangeError', {
-        rMin: INPUT_LIMITS.measRMin,
-        rMax: INPUT_LIMITS.measRMax,
-        tMin: INPUT_LIMITS.measTMin,
-        tMax: INPUT_LIMITS.measTMax,
-        bMin: INPUT_LIMITS.bOemMin,
-        bMax: INPUT_LIMITS.bOemMax,
-      }),
-      'error'
-    );
+    deriveFeedbackState = { kind: 'error', key: 'deriveRangeError' };
+    renderDeriveFeedback(locale);
   }
 }
 
 /**
- * Escapes a value according to RFC-4180 CSV rules.
+ * Escapes a value according to RFC-4180 CSV rules for the chosen delimiter.
  * @param {string|number} val
+ * @param {string} sep
  * @returns {string}
  */
-function csvCell(val) {
+function csvCell(val, sep) {
   const str = String(val);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  if (str.includes(sep) || str.includes('"') || str.includes('\n')) {
     return `"${str.replaceAll('"', '""')}"`;
   }
   return str;
@@ -850,22 +1294,25 @@ function csvCell(val) {
 
 /**
  * Exports the current multimeter test table as an Excel-friendly UTF-8 BOM CSV file.
+ * Uses ';' in Italian locale (Excel IT default) and ',' in English.
  * @param {string} lang
  */
 export function exportCurrentCsv(lang) {
   if (!lastRenderSnapshot) return;
   const locale = normalizeLang(lang);
+  const sep = locale === 'it' ? ';' : ',';
   const { state, target, activeConfig, bTest, testRows } = lastRenderSnapshot;
-  const columns = buildTestColumns(locale, activeConfig);
+  const tolPct = Number.isFinite(state.tolerancePct) ? state.tolerancePct : 0;
+  const columns = buildTestColumns(locale, activeConfig, tolPct);
 
   const lines = [
-    [t(locale, 'csvMetaSetup'), `${getConfigTitle(locale, activeConfig.id)} — ${getConfigComponentLabel(locale, activeConfig)}`].map(csvCell).join(','),
-    [t(locale, 'csvMetaOem'), `${state.rOem.toFixed(2)} kOhm / B=${state.bOem} K`].map(csvCell).join(','),
-    [t(locale, 'csvMetaTarget'), `+${target.gainPct.toFixed(1)}%`].map(csvCell).join(','),
-    [t(locale, 'csvMetaBetaTest'), `${bTest} K`].map(csvCell).join(','),
+    [t(locale, 'csvMetaSetup'), `${getConfigTitle(locale, activeConfig.id)} — ${getConfigComponentLabel(locale, activeConfig)}`].map((c) => csvCell(c, sep)).join(sep),
+    [t(locale, 'csvMetaOem'), `${state.rOem.toFixed(2)} kOhm / B=${state.bOem} K`].map((c) => csvCell(c, sep)).join(sep),
+    [t(locale, 'csvMetaTarget'), `+${target.gainPct.toFixed(1)}%`].map((c) => csvCell(c, sep)).join(sep),
+    [t(locale, 'csvMetaBetaTest'), `${bTest} K`].map((c) => csvCell(c, sep)).join(sep),
     '',
-    columns.map((col) => csvCell(col.label)).join(','),
-    ...testRows.map((row) => columns.map((col) => csvCell(col.format(row))).join(',')),
+    columns.map((col) => csvCell(col.label, sep)).join(sep),
+    ...testRows.map((row) => columns.map((col) => csvCell(col.format(row), sep)).join(sep)),
   ];
 
   const bom = '\uFEFF';
@@ -881,7 +1328,59 @@ export function exportCurrentCsv(lang) {
 }
 
 /**
+ * Fallback clipboard copy via a hidden textarea for non-HTTPS LAN origins.
+ * @param {string} text
+ * @returns {boolean}
+ */
+function fallbackCopyText(text) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '-9999px';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  } finally {
+    document.body.removeChild(textarea);
+  }
+  return ok;
+}
+
+/**
+ * Copies arbitrary text to the clipboard using Clipboard API on HTTPS/localhost
+ * and falling back to a hidden textarea for non-HTTPS LAN origins.
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+export async function copyTextWithFallback(text) {
+  let copied = false;
+  if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) {
+    copied = fallbackCopyText(text);
+  }
+  return copied;
+}
+
+/**
  * Copies a shareable configuration URL to the clipboard with transient button feedback.
+ * Uses native Clipboard API on HTTPS/localhost and falls back cleanly on LAN HTTP.
  * @param {typeof DEFAULT_STATE} state
  * @param {HTMLButtonElement} btnEl
  */
@@ -890,29 +1389,60 @@ export async function copyShareLink(state, btnEl) {
   const url = buildShareUrl(state);
 
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(url);
-    } else {
-      throw new Error('Clipboard API unavailable');
-    }
-    if (btnEl) {
-      btnEl.textContent = t(locale, 'shareCopied');
-      btnEl.classList.add('is-copied');
-      window.setTimeout(() => {
-        btnEl.textContent = t(normalizeLang(state.lang), 'shareSetup');
-        btnEl.classList.remove('is-copied');
-      }, 2000);
-    }
-  } catch {
-    // Fallback prompt or transient status
     window.history.replaceState(null, '', url);
-    if (btnEl) {
-      btnEl.textContent = t(locale, 'shareFailed');
-      window.setTimeout(() => {
-        btnEl.textContent = t(normalizeLang(state.lang), 'shareSetup');
-      }, 2000);
-    }
+  } catch {
+    // Ignore history errors in restricted contexts.
   }
+
+  const copied = await copyTextWithFallback(url);
+  if (!copied) {
+    btnEl?.focus();
+  }
+
+  if (!btnEl) return;
+
+  if (shareResetTimer !== null) {
+    window.clearTimeout(shareResetTimer);
+  }
+
+  setButtonLabel(btnEl, t(locale, copied ? 'shareCopied' : 'shareUrlUpdated'));
+  btnEl.classList.toggle('is-copied', copied);
+
+  shareResetTimer = window.setTimeout(() => {
+    setButtonLabel(btnEl, t(normalizeLang(state.lang), 'shareSetup'));
+    btnEl.classList.remove('is-copied');
+    shareResetTimer = null;
+  }, 2000);
+}
+
+/**
+ * Copies the currently active NTC configuration component list from Section 3.
+ * @param {string} lang
+ * @param {HTMLButtonElement|null} btnEl
+ */
+export async function copyActiveParts(lang, btnEl) {
+  if (!lastRenderSnapshot) return;
+  const locale = normalizeLang(lang);
+  const { state, activeConfig, bTest, target } = lastRenderSnapshot;
+  const text = [
+    `Super IAT Calculator (${state.rOem.toFixed(2)} kΩ / B=${state.bOem} K, +${target.gainPct.toFixed(1)}%)`,
+    `${getConfigShortTitle(locale, activeConfig.id)}: ${getConfigComponentLabel(locale, activeConfig)}`,
+    `R25=${formatResistance(activeConfig.eqR25, 2)} kΩ (${formatSigned(activeConfig.errPct, 2)}%), B=${bTest} K`,
+  ].join('\n');
+
+  const ok = await copyTextWithFallback(text);
+  if (!btnEl) return;
+
+  if (copyPartsResetTimer !== null) {
+    window.clearTimeout(copyPartsResetTimer);
+  }
+  setButtonLabel(btnEl, t(locale, ok ? 'copyPartsCopied' : 'shareFailed'));
+  btnEl.classList.toggle('is-copied', ok);
+  copyPartsResetTimer = window.setTimeout(() => {
+    setButtonLabel(btnEl, t(normalizeLang(lastRenderSnapshot?.state?.lang ?? locale), 'copyPartsBtn'));
+    btnEl.classList.remove('is-copied');
+    copyPartsResetTimer = null;
+  }, 2000);
 }
 
 export function getLastSnapshot() {
