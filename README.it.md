@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://gmg-design.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-38bdf8?style=flat-square" alt="GitHub Pages"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/Licenza-MIT-22c55e?style=flat-square" alt="Licenza MIT"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/Licenza-AGPLv3-22c55e?style=flat-square" alt="Licenza GNU AGPLv3"></a>
   <img src="https://img.shields.io/badge/Dipendenze-Zero-0ea5e9?style=flat-square" alt="Zero Dipendenze">
   <img src="https://img.shields.io/badge/Moduli-ESM%20Nativi-f59e0b?style=flat-square" alt="ES Modules Nativi">
 </p>
@@ -85,7 +85,7 @@ URL pubblico (una volta attivato GitHub Pages): **`https://gmg-design.github.io/
 ├── index.html                    # Entry point GitHub Pages (HTML5 semantico)
 ├── .nojekyll                      # Disabilita Jekyll su GitHub Pages
 ├── .gitignore                    # Esclusioni standard OS / IDE / Node
-├── LICENSE                       # Licenza MIT
+├── LICENSE                       # Licenza GNU AGPLv3
 ├── README.md                     # Documentazione principale (Inglese)
 ├── README.it.md                  # Documentazione in Italiano
 ├── CONTRIBUTING.md               # Linee guida per contributi e preset OEM
@@ -153,4 +153,4 @@ Questo strumento fornisce calcoli termodinamici ed elettrici per collaudo al ban
 
 I contributi (in particolare dati OEM verificati su moto reali) sono i benvenuti — consulta [CONTRIBUTING.md](./CONTRIBUTING.md) e [CHANGELOG.md](./CHANGELOG.md).
 
-Rilasciato sotto [Licenza MIT](./LICENSE) — Copyright © 2026 **gmg-design**.
+Rilasciato sotto [Licenza GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE) (`AGPL-3.0-or-later`) — Copyright © 2026 **gmg-design**.

@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://gmg-design.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-38bdf8?style=flat-square" alt="GitHub Pages"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-22c55e?style=flat-square" alt="GNU AGPLv3 License"></a>
   <img src="https://img.shields.io/badge/Dependencies-Zero-0ea5e9?style=flat-square" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Modules-Native%20ESM-f59e0b?style=flat-square" alt="Native ES Modules">
 </p>
@@ -85,7 +85,7 @@ Live app URL (once GitHub Pages is enabled): **`https://gmg-design.github.io/sup
 ├── index.html                    # Main GitHub Pages entry point (semantic HTML5)
 ├── .nojekyll                      # Bypass Jekyll processing on GitHub Pages
 ├── .gitignore                    # Standard OS / IDE / Node ignores
-├── LICENSE                       # MIT License
+├── LICENSE                       # GNU AGPLv3 License
 ├── README.md                     # English documentation (primary)
 ├── README.it.md                  # Italian documentation
 ├── CONTRIBUTING.md               # Contribution & OEM preset guidelines
@@ -153,4 +153,4 @@ This tool provides thermodynamic and electrical calculations for workshop bench 
 
 Contributions (especially verified OEM IAT resistance/Beta measurements) are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md) and [CHANGELOG.md](./CHANGELOG.md).
 
-Released under the [MIT License](./LICENSE) — Copyright © 2026 **gmg-design**.
+Released under the [GNU Affero General Public License v3.0 (AGPLv3)](./LICENSE) (`AGPL-3.0-or-later`) — Copyright © 2026 **gmg-design**.

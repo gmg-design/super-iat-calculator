@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [2.2.1] - 2026-12-19
 
 ### Changed
+- **License switched from MIT to GNU AGPLv3 (`AGPL-3.0-or-later`)**: Replaced `LICENSE` with the official GNU Affero General Public License v3.0 text, updated badges and docs in `README.md` / `README.it.md`, and added a `License: AGPLv3` link in the app footer alongside the source repository link.
 - **Default landing view set to Guided Wizard**: Visitors without a shared setup URL (`?r=...`) now land directly in the 3-step `E6` **Guided Wizard**; shared setup links continue opening directly in **Advanced** mode so shared parameters remain immediately visible.
 
 ### Added
