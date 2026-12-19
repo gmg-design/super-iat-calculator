@@ -268,6 +268,10 @@ export function createWizardController({
 
       const grid = el('div', 'wizard-choice-grid');
       for (const preset of groupItems) {
+        const shortName = getPresetShortName(lang, preset.id);
+        const hasOemCodes = Array.isArray(preset.oemCodes) && preset.oemCodes.length > 0;
+        const itemWrap = el('div', 'wizard-choice-item');
+
         const card = el('button', 'wizard-choice-card');
         card.type = 'button';
         const isSelected = preset.id === wizState.presetId;
@@ -275,7 +279,7 @@ export function createWizardController({
         card.setAttribute('aria-pressed', String(isSelected));
 
         card.append(
-          el('span', 'wizard-choice-title', getPresetShortName(lang, preset.id)),
+          el('span', 'wizard-choice-title', shortName),
           el('span', 'wizard-choice-meta', `${preset.rOem} kΩ  ·  B = ${preset.bOem} K`)
         );
 
@@ -284,7 +288,62 @@ export function createWizardController({
           wizState.step = 2;
           render();
         });
-        grid.appendChild(card);
+        itemWrap.appendChild(card);
+
+        if (hasOemCodes) {
+          const tipId = `oem_tip_${preset.id}`;
+          const oemBtn = el('button', 'oem-codes-btn');
+          oemBtn.type = 'button';
+          oemBtn.setAttribute('aria-expanded', 'false');
+          oemBtn.setAttribute('aria-controls', tipId);
+          oemBtn.setAttribute('data-info-toggle', tipId);
+          oemBtn.setAttribute('aria-label', t(lang, 'wizOemBtnAria', { name: shortName }));
+          oemBtn.setAttribute('title', t(lang, 'wizOemTipTitle'));
+          oemBtn.append(
+            createUiIcon('barcode', 'ui-icon ui-icon-xs'),
+            el('span', '', t(lang, 'wizOemBtnLabel'))
+          );
+          oemBtn.addEventListener('click', () => {
+            wizState.presetId = preset.id;
+            for (const btnCard of wrap.querySelectorAll('.wizard-choice-item .wizard-choice-card')) {
+              const selected = btnCard === card;
+              btnCard.classList.toggle('is-selected', selected);
+              btnCard.setAttribute('aria-pressed', String(selected));
+            }
+            const hint = wrap.querySelector('.wizard-select-hint');
+            if (hint) {
+              hint.hidden = true;
+            }
+            const nextBtn = wrap.querySelector('.wizard-next-btn');
+            if (nextBtn) {
+              nextBtn.disabled = false;
+            }
+          });
+          itemWrap.appendChild(oemBtn);
+
+          const pop = el('div', 'info-popover oem-codes-popover');
+          pop.id = tipId;
+          pop.setAttribute('role', 'region');
+          pop.hidden = true;
+
+          const popTitle = el('div', 'oem-codes-title');
+          popTitle.append(
+            createUiIcon('barcode', 'ui-icon ui-icon-xs'),
+            el('span', '', t(lang, 'wizOemTipTitle'))
+          );
+
+          const list = el('ul', 'oem-codes-list');
+          for (const code of preset.oemCodes) {
+            const li = el('li', '');
+            li.appendChild(el('code', 'oem-code-chip', code));
+            list.appendChild(li);
+          }
+
+          pop.append(popTitle, list, el('p', 'oem-codes-note', t(lang, 'wizOemTipNote')));
+          itemWrap.appendChild(pop);
+        }
+
+        grid.appendChild(itemWrap);
       }
 
       groupBlock.appendChild(grid);
@@ -334,9 +393,18 @@ export function createWizardController({
       );
 
       card.addEventListener('click', () => {
+        if (Math.abs(wizState.gainPct - level.gain) < 0.15) {
+          wizState.gainPct = level.gain;
+          wizState.step = 3;
+          render();
+          return;
+        }
         wizState.gainPct = level.gain;
-        wizState.step = 3;
-        render();
+        for (const btnCard of grid.querySelectorAll('.wizard-level-card')) {
+          const selected = btnCard === card;
+          btnCard.classList.toggle('is-selected', selected);
+          btnCard.setAttribute('aria-pressed', String(selected));
+        }
       });
       grid.appendChild(card);
     }
