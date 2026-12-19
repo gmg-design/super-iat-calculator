@@ -38,6 +38,10 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'BMW Motorrad',
     rOem: 5.0,
     bOem: 3960,
+    oemCodes: Object.freeze([
+      'BMW 13621739510',
+      'BMW 13629899008',
+    ]),
   }),
   Object.freeze({
     id: 'italian_ktm',
@@ -46,6 +50,14 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Ducati / KTM / Guzzi / Aprilia',
     rOem: 2.2,
     bOem: 3900,
+    oemCodes: Object.freeze([
+      'Ducati 55240121A',
+      'Aprilia AP8124852',
+      'Moto Guzzi GU30729330',
+      'Marelli 219244250500',
+      'KTM 61041080000',
+      'KTM 60041080000',
+    ]),
   }),
   Object.freeze({
     id: 'marelli_ats',
@@ -54,6 +66,12 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Marelli ATS04/05',
     rOem: 3.0,
     bOem: 4040,
+    oemCodes: Object.freeze([
+      'Marelli ATS05 (08-03ATS05)',
+      'Marelli ATS04 (215810020901)',
+      'Ducati 55240121A',
+      'Aprilia/Guzzi GU30729330',
+    ]),
   }),
   Object.freeze({
     id: 'bosch_039',
@@ -62,6 +80,15 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Bosch 039',
     rOem: 2.04,
     bOem: 3450,
+    oemCodes: Object.freeze([
+      'Bosch 0 280 130 039',
+      'VW/Audi 046905379',
+      'BMW 13621711371',
+      'Porsche 92860614300',
+      'Fiat 46433052',
+      'Opel 90541577',
+      'Honda 37880-P5T-G00',
+    ]),
   }),
   Object.freeze({
     id: 'bosch_085',
@@ -70,6 +97,14 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Bosch 085',
     rOem: 1.98,
     bOem: 3370,
+    oemCodes: Object.freeze([
+      'Bosch 0 280 130 085',
+      'VW/Audi 058905379',
+      'Porsche 99360611400',
+      'Fiat 7076354',
+      'Delphi TS10491',
+      'Hella 009109181',
+    ]),
   }),
 
   // Japanese / Triumph / Denso / Keihin
@@ -80,6 +115,14 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Honda / Yamaha / Kawasaki',
     rOem: 2.5,
     bOem: 3950,
+    oemCodes: Object.freeze([
+      'Honda 37880-KWW-C01',
+      'Honda 37880-MBG-013',
+      'Honda 37880-P05-A00',
+      'Yamaha 5YU-85886-00',
+      'Yamaha 8FP-85886-00',
+      'Kawasaki 21176-0048',
+    ]),
   }),
   Object.freeze({
     id: 'suzuki_triumph',
@@ -88,6 +131,13 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Suzuki / Triumph',
     rOem: 3.3,
     bOem: 3950,
+    oemCodes: Object.freeze([
+      'Suzuki 13650-41F10',
+      'Triumph T1290088',
+      'Triumph T1292004',
+      'Triumph T1290627',
+      'Triumph T2200628',
+    ]),
   }),
   Object.freeze({
     id: 'denso_keihin_2k',
@@ -96,6 +146,10 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Denso / Keihin 2k',
     rOem: 2.0,
     bOem: 3950,
+    oemCodes: Object.freeze([
+      'Aprilia AP8124936',
+      'Keihin EFI 2.0–2.4 kΩ NTC',
+    ]),
   }),
 
   // Aftermarket / Industrial / Custom
@@ -106,6 +160,14 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'GM / Delphi',
     rOem: 2.75,
     bOem: 3975,
+    oemCodes: Object.freeze([
+      'GM/Delphi 25036751',
+      'GM 25037225',
+      'GM 25037334',
+      'ACDelco 213-190',
+      'GM 12160244',
+      'ACDelco 213-243',
+    ]),
   }),
   Object.freeze({
     id: 'industrial_10k',
@@ -114,6 +176,10 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Custom 10 kΩ',
     rOem: 10.0,
     bOem: 3950,
+    oemCodes: Object.freeze([
+      'MF52-103 (B3950)',
+      'Vishay NTCLE100E3103',
+    ]),
   }),
   Object.freeze({
     id: 'ntc_10k_3435',
@@ -122,6 +188,11 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'NTC 10k B3435',
     rOem: 10.0,
     bOem: 3435,
+    oemCodes: Object.freeze([
+      'Semitec 103AT-2',
+      'Semitec 103AT-11',
+      'MF52-103 (B3435)',
+    ]),
   }),
   Object.freeze({
     id: 'custom',
@@ -130,6 +201,7 @@ export const OEM_PRESETS = Object.freeze([
     shortName: 'Custom',
     rOem: null,
     bOem: null,
+    oemCodes: Object.freeze([]),
   }),
 ]);
 
