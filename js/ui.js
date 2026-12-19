@@ -35,7 +35,6 @@ import {
   calculateTargetParams,
   computeThermalDrift,
   deriveOemFromTwoPoints,
-  deriveR25FromMeasurement,
   evaluateSafetyWarnings,
   findBestCombinations,
   findMatchingPreset,
@@ -78,6 +77,16 @@ const ICON_PATHS = Object.freeze({
   restart: [
     ['path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }],
     ['polyline', { points: '3 3 3 8 8 8' }],
+  ],
+  alertTriangle: [
+    ['path', { d: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }],
+    ['line', { x1: '12', y1: '9', x2: '12', y2: '13' }],
+    ['line', { x1: '12', y1: '17', x2: '12.01', y2: '17' }],
+  ],
+  info: [
+    ['circle', { cx: '12', cy: '12', r: '10' }],
+    ['line', { x1: '12', y1: '16', x2: '12', y2: '12' }],
+    ['line', { x1: '12', y1: '8', x2: '12.01', y2: '8' }],
   ],
   arrowLeft: [
     ['line', { x1: '19', y1: '12', x2: '5', y2: '12' }],
@@ -159,7 +168,14 @@ function safeSetStorage(key, val) {
 }
 
 export function loadStoredLang() {
-  return normalizeLang(safeGetStorage(STORAGE_LANG_KEY));
+  const saved = safeGetStorage(STORAGE_LANG_KEY);
+  if (typeof saved === 'string') {
+    const clean = saved.trim().toLowerCase().slice(0, 2);
+    if (clean === 'en' || clean === 'it') {
+      return clean;
+    }
+  }
+  return null;
 }
 
 export function saveStoredLang(lang) {
@@ -264,8 +280,12 @@ export function buildShareUrl(state) {
   const url = new URL(window.location.href);
   const params = new URLSearchParams();
   params.set('lang', normalizeLang(state.lang));
-  params.set('r', String(state.rOem));
-  params.set('b', String(state.bOem));
+  if (Number.isFinite(state.rOem)) {
+    params.set('r', String(state.rOem));
+  }
+  if (Number.isFinite(state.bOem)) {
+    params.set('b', String(state.bOem));
+  }
   params.set('g', state.gainPct.toFixed(1));
   params.set('s', state.seriesKey);
   params.set('c', state.selectedConfigId);
@@ -390,12 +410,10 @@ export function applyLanguage(lang, bIdeal = null) {
   // Re-translate any active multimeter R25 feedback message
   renderDeriveFeedback(locale);
 
-  // Sync derive button label with active 1-pt / 2-pt mode
+  // Sync derive button label (always 2-pt ambient + 0°C)
   const btnDerive = document.getElementById('btn_derive');
-  const btn2pt = document.getElementById('derive_btn_2pt');
   if (btnDerive) {
-    const is2pt = btn2pt?.classList.contains('is-active') ?? false;
-    btnDerive.textContent = t(locale, is2pt ? 'derive2ptBtn' : 'deriveBtn');
+    btnDerive.textContent = t(locale, 'deriveBtn');
   }
 }
 
@@ -408,6 +426,10 @@ export function populateLocalizedSelects(lang, bIdeal = null) {
   const presetSelect = document.getElementById('preset');
   if (presetSelect) {
     const prev = presetSelect.value;
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = t(lang, 'presetPlaceholder');
+
     const groups = OEM_PRESET_GROUPS.map((group) => {
       const optgroup = document.createElement('optgroup');
       optgroup.label = getPresetGroupLabel(lang, group.id);
@@ -420,9 +442,11 @@ export function populateLocalizedSelects(lang, bIdeal = null) {
       }
       return optgroup;
     });
-    presetSelect.replaceChildren(...groups);
+    presetSelect.replaceChildren(placeholder, ...groups);
     if (prev && OEM_PRESETS.some((item) => item.id === prev)) {
       presetSelect.value = prev;
+    } else {
+      presetSelect.value = '';
     }
   }
 
@@ -475,20 +499,23 @@ export function resolveBTest(state, bIdeal) {
 }
 
 /**
- * Enables the multimeter calibration section only when the 'custom' preset is active.
+ * Enables the 2-point multimeter calibration inputs only when the 'custom' preset is active.
+ * Keeps the 0°C ice-bath info button interactive at all times.
  * @param {typeof DEFAULT_STATE} state
  */
 export function syncDeriveSectionState(state) {
   const isCustom = state.presetId === 'custom';
   const sectionEl = document.getElementById('derive_section');
-  const fieldsetEl = document.getElementById('derive_fieldset');
   const hintEl = document.getElementById('derive_disabled_hint');
 
   if (sectionEl) {
     sectionEl.classList.toggle('is-disabled', !isCustom);
   }
-  if (fieldsetEl) {
-    fieldsetEl.disabled = !isCustom;
+  for (const id of ['meas_r', 'meas_t', 'meas_r2', 'meas_t2', 'btn_derive']) {
+    const ctrl = document.getElementById(id);
+    if (ctrl) {
+      ctrl.disabled = !isCustom;
+    }
   }
   if (hintEl) {
     hintEl.hidden = isCustom;
@@ -516,14 +543,17 @@ export function syncControlsFromState(state) {
   const customSimR1 = document.getElementById('custom_sim_r1');
   const customSimR2 = document.getElementById('custom_sim_r2');
   const customSimR2Wrap = document.getElementById('custom_sim_r2_wrap');
-  const deriveBtn1pt = document.getElementById('derive_btn_1pt');
-  const deriveBtn2pt = document.getElementById('derive_btn_2pt');
-  const deriveRow2 = document.getElementById('derive_row_2');
   const btnDerive = document.getElementById('btn_derive');
+  const measT2El = document.getElementById('meas_t2');
 
-  if (presetEl) presetEl.value = state.presetId;
-  if (rOemEl && document.activeElement !== rOemEl) rOemEl.value = String(state.rOem);
-  if (bOemEl && document.activeElement !== bOemEl) bOemEl.value = String(state.bOem);
+  if (presetEl) presetEl.value = state.presetId ?? '';
+  if (rOemEl && document.activeElement !== rOemEl) {
+    rOemEl.value = Number.isFinite(state.rOem) ? String(state.rOem) : '';
+  }
+  if (bOemEl && document.activeElement !== bOemEl) {
+    bOemEl.value = Number.isFinite(state.bOem) ? String(state.bOem) : '';
+  }
+  if (measT2El) measT2El.value = '0';
   if (gainEl) gainEl.value = String(state.gainPct);
   if (gainNumEl && document.activeElement !== gainNumEl) gainNumEl.value = state.gainPct.toFixed(1);
   if (seriesEl) seriesEl.value = state.seriesKey;
@@ -540,19 +570,8 @@ export function syncControlsFromState(state) {
   if (customSimR2Wrap) {
     customSimR2Wrap.hidden = state.customSimMode === 'replace_single';
   }
-
-  const is2pt = state.deriveMode === '2pt';
-  if (deriveBtn1pt) {
-    deriveBtn1pt.classList.toggle('is-active', !is2pt);
-    deriveBtn1pt.setAttribute('aria-pressed', String(!is2pt));
-  }
-  if (deriveBtn2pt) {
-    deriveBtn2pt.classList.toggle('is-active', is2pt);
-    deriveBtn2pt.setAttribute('aria-pressed', String(is2pt));
-  }
-  if (deriveRow2) deriveRow2.hidden = !is2pt;
   if (btnDerive) {
-    btnDerive.textContent = t(normalizeLang(state.lang), is2pt ? 'derive2ptBtn' : 'deriveBtn');
+    btnDerive.textContent = t(normalizeLang(state.lang), 'deriveBtn');
   }
 
   syncDeriveSectionState(state);
@@ -903,6 +922,65 @@ function syncChartModeButtons(chartMode) {
 export function renderApp(state, { onSelectConfig }) {
   const locale = normalizeLang(state.lang);
 
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  // Update enrichment readout, numeric readout & level buttons even before a sensor is selected
+  const gainEl = document.getElementById('gain');
+  if (gainEl && document.activeElement !== gainEl && Number.isFinite(state.gainPct)) {
+    gainEl.value = String(state.gainPct);
+  }
+  const gainNumEl = document.getElementById('gain_num');
+  if (gainNumEl && document.activeElement !== gainNumEl && Number.isFinite(state.gainPct)) {
+    gainNumEl.value = state.gainPct.toFixed(1);
+  }
+  const gainLbl = document.getElementById('gain_lbl');
+  if (gainLbl && Number.isFinite(state.gainPct)) {
+    gainLbl.textContent = `+${state.gainPct.toFixed(1)}% (${getLevelSummary(locale, state.gainPct)})`;
+  }
+  const levelBtnMap = {
+    base: 'btn_base',
+    medium: 'btn_medium',
+    balanced: 'btn_balanced',
+    power: 'btn_power',
+  };
+  for (const level of ENRICHMENT_LEVELS) {
+    const btn = document.getElementById(levelBtnMap[level.id]);
+    if (btn && Number.isFinite(state.gainPct)) {
+      const active = Math.abs(state.gainPct - level.gain) < 0.15;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    }
+  }
+  for (const mark of document.querySelectorAll('.detent-mark')) {
+    const val = Number.parseFloat(mark.getAttribute('data-gain') ?? '');
+    mark.classList.toggle('is-active', Number.isFinite(val) && Number.isFinite(state.gainPct) && Math.abs(state.gainPct - val) < 0.15);
+  }
+
+  const promptEl = document.getElementById('select_sensor_prompt');
+  const resultsEl = document.getElementById('advanced_results');
+
+  // Empty sensor state (no preselection on first load or cleared Custom fields)
+  const sensorMissing = !Number.isFinite(state.rOem) && !Number.isFinite(state.bOem);
+  if (sensorMissing) {
+    renderValidationErrors(locale, []);
+    syncDeriveSectionState(state);
+    if (promptEl) promptEl.hidden = false;
+    if (resultsEl) resultsEl.hidden = true;
+    document.body.classList.add('is-awaiting-sensor');
+    setTxt('kpi_r_target', '—');
+    setTxt('kpi_b_target', '—');
+    setTxt('kpi_dt', '—');
+    setTxt('kpi_afr', '—');
+    setTxt('sticky_comp_val', '—');
+    setTxt('sticky_beta_val', '—');
+    renderSafetyWarnings(locale, []);
+    lastRenderSnapshot = null;
+    return;
+  }
+
   // Validate primary inputs (and custom Beta if active)
   const bTestCheck = state.betaPreset === 'custom' ? state.bTestCustom : null;
   const validation = validateCalculatorInputs({
@@ -915,8 +993,15 @@ export function renderApp(state, { onSelectConfig }) {
   renderValidationErrors(locale, validation.errors);
   syncDeriveSectionState(state);
   if (!validation.valid) {
+    if (promptEl) promptEl.hidden = true;
+    if (resultsEl) resultsEl.hidden = true;
+    document.body.classList.add('is-awaiting-sensor');
     return;
   }
+
+  if (promptEl) promptEl.hidden = true;
+  if (resultsEl) resultsEl.hidden = false;
+  document.body.classList.remove('is-awaiting-sensor');
 
   const target = calculateTargetParams({
     rOem: state.rOem,
@@ -986,40 +1071,7 @@ export function renderApp(state, { onSelectConfig }) {
   // Render non-blocking safety warnings
   renderSafetyWarnings(locale, evaluateSafetyWarnings({ gainPct: state.gainPct, testRows }));
 
-  // Update enrichment readout, numeric readout & level buttons
-  const gainEl = document.getElementById('gain');
-  if (gainEl && document.activeElement !== gainEl) {
-    gainEl.value = String(state.gainPct);
-  }
-  const gainNumEl = document.getElementById('gain_num');
-  if (gainNumEl && document.activeElement !== gainNumEl) {
-    gainNumEl.value = state.gainPct.toFixed(1);
-  }
-  const gainLbl = document.getElementById('gain_lbl');
-  if (gainLbl) {
-    gainLbl.textContent = `+${state.gainPct.toFixed(1)}% (${getLevelSummary(locale, state.gainPct)})`;
-  }
-
-  const levelBtnMap = {
-    base: 'btn_base',
-    medium: 'btn_medium',
-    balanced: 'btn_balanced',
-    power: 'btn_power',
-  };
-  for (const level of ENRICHMENT_LEVELS) {
-    const btn = document.getElementById(levelBtnMap[level.id]);
-    if (btn) {
-      const active = Math.abs(state.gainPct - level.gain) < 0.15;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    }
-  }
-
   // Update KPIs
-  const setTxt = (id, txt) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  };
   setTxt('kpi_r_target', `${target.rTarget.toFixed(2)} kΩ`);
   setTxt('kpi_b_target', `${target.bIdeal} K`);
   setTxt('kpi_dt', `${target.deltaTC.toFixed(1)} °C`);
@@ -1193,7 +1245,8 @@ export function clearDeriveFeedback() {
 }
 
 /**
- * Handles deriving OEM R25 (1-pt) or OEM R25 + Beta (2-pt) from multimeter readings.
+ * Handles deriving OEM R25 and Beta using 2-point multimeter calibration:
+ * Reading 1 at ambient temperature, Reading 2 at fixed 0°C ice-water reference.
  * @param {typeof DEFAULT_STATE} state
  * @param {() => void} onUpdated
  */
@@ -1201,79 +1254,44 @@ export function handleDeriveOem(state, onUpdated) {
   const locale = normalizeLang(state.lang);
   const measREl = document.getElementById('meas_r');
   const measTEl = document.getElementById('meas_t');
+  const measR2El = document.getElementById('meas_r2');
 
   const rawR = measREl ? Number.parseFloat(measREl.value) : Number.NaN;
   const rawT = measTEl ? Number.parseFloat(measTEl.value) : Number.NaN;
+  const rawR2 = measR2El ? Number.parseFloat(measR2El.value) : Number.NaN;
+  const tIceC = 0.0;
 
-  if (state.deriveMode === '2pt') {
-    const measR2El = document.getElementById('meas_r2');
-    const measT2El = document.getElementById('meas_t2');
-    const rawR2 = measR2El ? Number.parseFloat(measR2El.value) : Number.NaN;
-    const rawT2 = measT2El ? Number.parseFloat(measT2El.value) : Number.NaN;
-
-    if (!Number.isFinite(rawR) || !Number.isFinite(rawT) || !Number.isFinite(rawR2) || !Number.isFinite(rawT2)) {
-      deriveFeedbackState = { kind: 'error', key: 'derive2ptMissing' };
-      renderDeriveFeedback(locale);
-      return;
-    }
-
-    try {
-      const { r25, beta } = deriveOemFromTwoPoints(rawR, rawT, rawR2, rawT2);
-      const roundedR = Number(r25.toFixed(2));
-      state.rOem = roundedR;
-      state.bOem = beta;
-      state.presetId = findMatchingPreset(state.rOem, state.bOem);
-
-      const rOemEl = document.getElementById('r_oem');
-      const bOemEl = document.getElementById('b_oem');
-      const presetEl = document.getElementById('preset');
-      if (rOemEl) rOemEl.value = roundedR.toFixed(2);
-      if (bOemEl) bOemEl.value = String(beta);
-      if (presetEl) presetEl.value = state.presetId;
-
-      deriveFeedbackState = {
-        kind: 'success',
-        key: 'derive2ptSuccess',
-        r25: roundedR.toFixed(2),
-        beta: String(beta),
-        presetId: state.presetId,
-      };
-      renderDeriveFeedback(locale);
-      onUpdated();
-    } catch {
-      deriveFeedbackState = { kind: 'error', key: 'derive2ptError' };
-      renderDeriveFeedback(locale);
-    }
-    return;
-  }
-
-  if (!Number.isFinite(rawR) || !Number.isFinite(rawT)) {
-    deriveFeedbackState = { kind: 'error', key: 'deriveMissing' };
+  if (!Number.isFinite(rawR) || !Number.isFinite(rawT) || !Number.isFinite(rawR2)) {
+    deriveFeedbackState = { kind: 'error', key: 'derive2ptMissing' };
     renderDeriveFeedback(locale);
     return;
   }
 
   try {
-    const derived = deriveR25FromMeasurement(rawR, rawT, state.bOem);
-    const rounded = Number(derived.toFixed(2));
-    state.rOem = rounded;
+    const { r25, beta } = deriveOemFromTwoPoints(rawR, rawT, rawR2, tIceC);
+    const roundedR = Number(r25.toFixed(2));
+    state.rOem = roundedR;
+    state.bOem = beta;
     state.presetId = findMatchingPreset(state.rOem, state.bOem);
 
     const rOemEl = document.getElementById('r_oem');
+    const bOemEl = document.getElementById('b_oem');
     const presetEl = document.getElementById('preset');
-    if (rOemEl) rOemEl.value = rounded.toFixed(2);
+    if (rOemEl) rOemEl.value = roundedR.toFixed(2);
+    if (bOemEl) bOemEl.value = String(beta);
     if (presetEl) presetEl.value = state.presetId;
 
     deriveFeedbackState = {
       kind: 'success',
-      key: 'deriveSuccess',
-      r25: rounded.toFixed(2),
+      key: 'derive2ptSuccess',
+      r25: roundedR.toFixed(2),
+      beta: String(beta),
       presetId: state.presetId,
     };
     renderDeriveFeedback(locale);
     onUpdated();
   } catch {
-    deriveFeedbackState = { kind: 'error', key: 'deriveRangeError' };
+    deriveFeedbackState = { kind: 'error', key: 'derive2ptError' };
     renderDeriveFeedback(locale);
   }
 }
