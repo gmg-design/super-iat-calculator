@@ -38,8 +38,8 @@
 
         <div class="header-actions">
           <div class="segmented segmented-mode" role="group" data-i18n-aria="wizToggleAria" aria-label="Switch between Guided Wizard and Advanced calculator">
-            <button type="button" id="mode_btn_wizard" class="seg-btn" aria-pressed="false" data-i18n="wizToggleToWizard">Wizard</button>
-            <button type="button" id="mode_btn_advanced" class="seg-btn is-active" aria-pressed="true" data-i18n="wizToggleToAdvanced">Advanced</button>
+            <button type="button" id="mode_btn_wizard" class="seg-btn is-active" aria-pressed="true" data-i18n="wizToggleToWizard">Wizard</button>
+            <button type="button" id="mode_btn_advanced" class="seg-btn" aria-pressed="false" data-i18n="wizToggleToAdvanced">Advanced</button>
           </div>
           <div class="header-utils">
             <div class="segmented" role="group" data-i18n-aria="langSwitchAria" aria-label="Language selector">
@@ -89,92 +89,110 @@
       </div>
     </section>
 
-    <section id="wizard_panel" class="card card-full wizard-panel" hidden></section>
+    <section id="wizard_panel" class="card card-full wizard-panel"></section>
 
-    <main id="advanced_view">
+    <main id="advanced_view" hidden>
       <div class="grid input-cards-grid">
         <section class="card" aria-labelledby="sec1_heading">
-          <h2 id="sec1_heading" data-i18n="sec1Title">1. Original OEM IAT Sensor Parameters</h2>
+          <div class="section-head-row">
+            <h2 id="sec1_heading" data-i18n="sec1Title">1. Original OEM IAT Sensor Parameters</h2>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_sec1" data-info-toggle="tip_sec1" data-i18n-aria="infoAriaSec1" aria-label="Info about Original OEM IAT Sensor parameters">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
+          </div>
+          <p id="tip_sec1" class="info-popover" role="region" data-i18n="infoTipSec1" hidden>Select your motorcycle preset to load nominal resistance at 25°C (R25) and Beta curve (B25/85). If your sensor is not listed, choose Custom to unlock multimeter calibration (1-point for R25, 2-point for both R25 and Beta).</p>
 
           <label for="preset" data-i18n="presetLabel">Motorcycle / Manufacturer Preset</label>
           <select id="preset"></select>
 
           <label for="r_oem" data-i18n="rOemLabel">Original Resistance at 25°C (OEM R25 in kΩ)</label>
-          <input type="number" id="r_oem" value="5.0" step="0.1" min="0.2" max="100">
+          <input type="number" id="r_oem" value="" step="0.1" min="0.2" max="100" placeholder="e.g. 5.0" data-i18n-placeholder="rOemPlaceholder">
 
           <label for="b_oem" data-i18n="bOemLabel">Original Beta Constant (OEM B25/85 in Kelvin)</label>
-          <input type="number" id="b_oem" value="3960" step="10" min="2000" max="6000">
+          <input type="number" id="b_oem" value="" step="10" min="2000" max="6000" placeholder="e.g. 3960" data-i18n-placeholder="bOemPlaceholder">
 
           <div id="derive_section" class="derive-section is-disabled">
-            <fieldset id="derive_fieldset" class="derive-fieldset" disabled>
-              <div class="derive-header">
-                <label for="meas_r" class="derive-label" data-i18n="deriveLabel">Derive OEM R25 from Multimeter Reading (if unknown)</label>
-                <div class="segmented segmented-sm" role="group" data-i18n-aria="deriveModeAria" aria-label="Calibration method">
-                  <button type="button" id="derive_btn_1pt" class="seg-btn is-active" aria-pressed="true" data-i18n="deriveMode1pt">1-pt (R25)</button>
-                  <button type="button" id="derive_btn_2pt" class="seg-btn" aria-pressed="false" data-i18n="deriveMode2pt">2-pt (R25 + B)</button>
-                </div>
-              </div>
-              <div class="derive-row">
-                <input
-                  type="number"
-                  id="meas_r"
-                  step="0.05"
-                  min="0.05"
-                  max="500"
-                  placeholder="kΩ reading"
-                  data-i18n-placeholder="measRPlaceholder"
-                  data-i18n-aria="measRAria"
-                  aria-label="Measured resistance in kilohms"
-                >
-                <input
-                  type="number"
-                  id="meas_t"
-                  step="0.5"
-                  min="-30"
-                  max="100"
-                  placeholder="Room temp °C"
-                  data-i18n-placeholder="measTPlaceholder"
-                  data-i18n-aria="measTAria"
-                  aria-label="Ambient temperature in degrees Celsius"
-                >
-              </div>
-              <div id="derive_row_2" class="derive-row derive-row-secondary" hidden>
-                <input
-                  type="number"
-                  id="meas_r2"
-                  step="0.05"
-                  min="0.05"
-                  max="500"
-                  placeholder="kΩ reading 2"
-                  data-i18n-placeholder="measR2Placeholder"
-                  data-i18n-aria="measR2Aria"
-                  aria-label="Second measured resistance in kilohms"
-                >
-                <input
-                  type="number"
-                  id="meas_t2"
-                  step="0.5"
-                  min="-30"
-                  max="100"
-                  placeholder="Temp 2 °C"
-                  data-i18n-placeholder="measT2Placeholder"
-                  data-i18n-aria="measT2Aria"
-                  aria-label="Second temperature in degrees Celsius"
-                >
-              </div>
-              <div class="derive-actions">
-                <button type="button" id="btn_derive" class="btn-primary" data-i18n="deriveBtn">Calc R25</button>
-              </div>
-            </fieldset>
+            <div class="derive-header">
+              <span class="derive-label" data-i18n="deriveLabel">2-Point Calibration (Ambient + 0°C Ice Bath)</span>
+            </div>
+            <div class="derive-sublabel-row">
+              <label for="meas_r" class="derive-sublabel" data-i18n="deriveRow1Label">Reading 1 — Ambient temperature</label>
+            </div>
+            <div class="derive-row">
+              <input
+                type="number"
+                id="meas_r"
+                step="0.05"
+                min="0.05"
+                max="500"
+                disabled
+                placeholder="kΩ at ambient temp"
+                data-i18n-placeholder="measRPlaceholder"
+                data-i18n-aria="measRAria"
+                aria-label="Measured resistance at ambient temperature in kilohms"
+              >
+              <input
+                type="number"
+                id="meas_t"
+                step="0.5"
+                min="-30"
+                max="100"
+                disabled
+                placeholder="Ambient temp °C"
+                data-i18n-placeholder="measTPlaceholder"
+                data-i18n-aria="measTAria"
+                aria-label="Ambient temperature in degrees Celsius"
+              >
+            </div>
+            <div class="derive-sublabel-row">
+              <label for="meas_r2" class="derive-sublabel" data-i18n="deriveRow2Label">Reading 2 — Ice-water bath (0°C)</label>
+              <button type="button" class="info-btn info-btn-sm" aria-expanded="false" aria-controls="tip_icebath" data-info-toggle="tip_icebath" data-i18n-aria="infoAriaIceBath" aria-label="How to achieve an accurate 0°C ice-water reference">
+                <svg class="ui-icon ui-icon-xs" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </button>
+            </div>
+            <p id="tip_icebath" class="info-popover derive-ice-tip" role="region" data-i18n="infoTipIceBath" hidden>Fill a glass with crushed ice (or small ice cubes) and add just enough cold water to cover the ice without making it float (about 70–80% ice, 20–30% water). Stir gently and wait 2–3 minutes so the slurry stabilizes at 0.0°C. Seal the sensor tip inside a thin plastic bag to keep the electrical pins dry, immerse it in the middle of the glass, and wait 30–60 seconds until the multimeter reading stops drifting before writing down the kΩ value.</p>
+            <div id="derive_row_2" class="derive-row">
+              <input
+                type="number"
+                id="meas_r2"
+                step="0.05"
+                min="0.05"
+                max="500"
+                disabled
+                placeholder="kΩ at 0°C"
+                data-i18n-placeholder="measR2Placeholder"
+                data-i18n-aria="measR2Aria"
+                aria-label="Measured resistance at 0 degrees Celsius in kilohms"
+              >
+              <input
+                type="number"
+                id="meas_t2"
+                value="0"
+                readonly
+                disabled
+                class="input-fixed-temp"
+                data-i18n-aria="measT2Aria"
+                aria-label="Fixed ice-water reference temperature at 0 degrees Celsius"
+              >
+            </div>
+            <div class="derive-actions">
+              <button type="button" id="btn_derive" class="btn-primary" disabled data-i18n="deriveBtn">Calc R25 &amp; Beta</button>
+            </div>
             <p id="derive_disabled_hint" class="derive-disabled-hint" data-i18n="deriveDisabledHint">
-              Select the Custom preset to calibrate from multimeter readings.
+              Select the Custom preset to calibrate with a multimeter (ambient + 0°C).
             </p>
             <p id="derive_feedback" class="derive-feedback" role="status" aria-live="polite"></p>
           </div>
         </section>
 
         <section class="card" aria-labelledby="sec2_heading">
-          <h2 id="sec2_heading" data-i18n="sec2Title">2. Performance Target (Fuel Enrichment)</h2>
+          <div class="section-head-row">
+            <h2 id="sec2_heading" data-i18n="sec2Title">2. Performance Target (Fuel Enrichment)</h2>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_sec2" data-info-toggle="tip_sec2" data-i18n-aria="infoAriaSec2" aria-label="Info about Performance Target enrichment">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
+          </div>
+          <p id="tip_sec2" class="info-popover" role="region" data-i18n="infoTipSec2" hidden>Set how much extra fuel the ECU should estimate by shifting perceived air temperature colder. Use Base for stock bikes, Medium for slip-on exhaust, Balanced (+7.2%) for standard tuning, or Power for exhaust + high-flow filter. Watch any amber warnings above +10%.</p>
 
           <label for="gain">
             <span data-i18n="gainLabelPrefix">Target Fuel Enrichment:</span>
@@ -248,19 +266,19 @@
 
           <div class="kpi-grid">
             <div class="kpi">
-              <div class="val" id="kpi_r_target">13.01 kΩ</div>
+              <div class="val" id="kpi_r_target">—</div>
               <div class="lbl" data-i18n="kpiRTargetLbl">Total Target R25 (Replacement)</div>
             </div>
             <div class="kpi">
-              <div class="val" id="kpi_b_target">4245 K</div>
+              <div class="val" id="kpi_b_target">—</div>
               <div class="lbl" data-i18n="kpiBTargetLbl">Ideal Beta (Flat Curve)</div>
             </div>
             <div class="kpi">
-              <div class="val" id="kpi_dt">-20.0 °C</div>
+              <div class="val" id="kpi_dt">—</div>
               <div class="lbl" data-i18n="kpiDtLbl">Thermal Shift at 25°C (ΔT)</div>
             </div>
             <div class="kpi">
-              <div class="val" id="kpi_afr">13.71 : 1</div>
+              <div class="val" id="kpi_afr">—</div>
               <div class="lbl" data-i18n="kpiAfrLbl">Estimated Transient AFR</div>
             </div>
           </div>
@@ -271,9 +289,21 @@
         </section>
       </div>
 
+      <div id="select_sensor_prompt" class="card card-full select-prompt-card" role="status">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span data-i18n="selectSensorPrompt">Select your motorcycle / OEM IAT sensor preset above (or choose Custom to calibrate with a multimeter) to view target values and NTC combinations.</span>
+      </div>
+
+      <div id="advanced_results" hidden>
+
       <section id="sec3_card" class="card card-full" aria-labelledby="sec3_heading">
         <div class="card-toolbar">
-          <h2 id="sec3_heading" class="toolbar-title" data-i18n="sec3Title">3. Best Commercial NTC Combinations</h2>
+          <div class="toolbar-heading-group">
+            <h2 id="sec3_heading" class="toolbar-title" data-i18n="sec3Title">3. Best Commercial NTC Combinations</h2>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_sec3" data-info-toggle="tip_sec3" data-i18n-aria="infoAriaSec3" aria-label="Info about NTC combinations matcher">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
+          </div>
           <div class="toolbar-controls">
             <label for="series_select" class="inline-label" data-i18n="seriesSelectLabel">Resistor series:</label>
             <select id="series_select" class="select-auto"></select>
@@ -283,6 +313,7 @@
             </button>
           </div>
         </div>
+        <p id="tip_sec3" class="info-popover" role="region" data-i18n="infoTipSec3" hidden>Compares commercial NTC thermistors for direct internal replacement across 4 topologies (parallel, alt. parallel, series, single). Switch catalog between E6 (easiest to buy) and Commercial/E12/E24 (tighter match). Green badges mean ≤2% error vs target.</p>
         <p class="section-hint" data-i18n="sec3Hint">
           Select a row to update the thermal curve chart and multimeter bench test table.
         </p>
@@ -335,6 +366,9 @@
           <div class="sim-bar-badges">
             <span id="active_config_badge" class="active-config-pill"></span>
             <span id="active_catalog_badge" class="drift-pill"></span>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_simbar" data-info-toggle="tip_simbar" data-i18n-aria="infoAriaSimBar" aria-label="Info about Active Simulation Parameters">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
           </div>
           <div class="toolbar-controls">
             <label for="b_test_preset" class="inline-label" data-i18n="betaLabel">Actual Beta of purchased NTCs:</label>
@@ -353,11 +387,17 @@
             </select>
           </div>
         </div>
+        <p id="tip_simbar" class="info-popover" role="region" data-i18n="infoTipSimBar" hidden>Choose the real Beta constant printed on the NTCs you plan to buy (3950 K is easiest to find; Ideal Beta keeps enrichment flat across 0–40°C). Tolerance (±1% or ±5%) shows the real-world spread on both the curve and the bench table.</p>
       </section>
 
       <section class="card card-full" aria-labelledby="sec4_heading">
         <div class="card-toolbar">
-          <h2 id="sec4_heading" class="toolbar-title" data-i18n="sec4Title">4. Thermal Behavior Curve (0°C – 40°C)</h2>
+          <div class="toolbar-heading-group">
+            <h2 id="sec4_heading" class="toolbar-title" data-i18n="sec4Title">4. Thermal Behavior Curve (0°C – 40°C)</h2>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_sec4" data-info-toggle="tip_sec4" data-i18n-aria="infoAriaSec4" aria-label="Info about Thermal Behavior Curve">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
+          </div>
           <div class="toolbar-controls">
             <span id="drift_summary" class="drift-pill"></span>
             <div class="segmented" role="group" data-i18n-aria="chartModeAria" aria-label="Chart display mode">
@@ -366,12 +406,18 @@
             </div>
           </div>
         </div>
+        <p id="tip_sec4" class="info-popover" role="region" data-i18n="infoTipSec4" hidden>Shows how enrichment (%) or resistance (kΩ) behaves from 0°C to 40°C against the dashed orange target line. Drag or tap anywhere on the chart to inspect exact ECU temperature and kΩ values at a specific ambient temperature.</p>
         <div id="thermal_chart" class="chart-box"></div>
       </section>
 
       <section id="sec5_card" class="card card-full" aria-labelledby="sec5_heading">
         <div class="card-toolbar">
-          <h2 id="sec5_heading" class="toolbar-title" data-i18n="sec5Title">5. Master Multimeter Bench Test Table (0°C – 40°C)</h2>
+          <div class="toolbar-heading-group">
+            <h2 id="sec5_heading" class="toolbar-title" data-i18n="sec5Title">5. Master Multimeter Bench Test Table (0°C – 40°C)</h2>
+            <button type="button" class="info-btn" aria-expanded="false" aria-controls="tip_sec5" data-info-toggle="tip_sec5" data-i18n-aria="infoAriaSec5" aria-label="Info about Multimeter Bench Test Table">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </button>
+          </div>
 
           <div class="toolbar-controls">
             <button type="button" id="btn_export_csv" class="btn-ghost btn-icon-label">
@@ -384,6 +430,7 @@
             </button>
           </div>
         </div>
+        <p id="tip_sec5" class="info-popover" role="region" data-i18n="infoTipSec5" hidden>Use this table with a multimeter before installing the mod on the bike. Highlighted rows (20°C, 21°C, 25°C) match typical workshop temperatures. Export CSV (comma in EN, semicolon in IT) or print the compact A4 bench sheet.</p>
 
         <div class="table-wrap">
           <table id="test_table">
@@ -392,6 +439,7 @@
           </table>
         </div>
       </section>
+      </div>
     </main>
 
     <footer class="app-footer">
@@ -404,11 +452,35 @@
           rel="noopener noreferrer"
           data-i18n="footerRepo"
         >GitHub Repository</a>
+        <span aria-hidden="true">·</span>
+        <button type="button" id="btn_privacy" class="footer-link-btn" data-i18n="footerPrivacyLink">Cookie &amp; Privacy</button>
       </div>
+      <p class="footer-cookie-note" data-i18n="footerCookieNote">
+        No tracking or profiling cookies: this site uses only strictly necessary technical local storage (language &amp; theme).
+      </p>
       <p class="footer-disclaimer" data-i18n="footerDisclaimer">
-        Technical calculation reference for bench testing and motorsport tuning. Always monitor AFR and combustion safety when altering intake air temperature signals.
+        Legal Notice &amp; Disclaimer: This tool is provided for informational, educational, and bench-testing purposes only, &ldquo;as is&rdquo;, without any warranty of accuracy, completeness, or fitness for a particular purpose. To the fullest extent permitted by applicable law, the author and contributors assume no liability or responsibility for any vehicle modification, engine damage, personal injury, warranty voidance, or direct or indirect loss arising from the use of these calculations. Altering a motor vehicle&rsquo;s intake air temperature (IAT) sensor signal or engine management system may affect emissions, safety, and type approval/homologation, and may render the vehicle non-compliant or unlawful for use on public roads. Always verify air-fuel ratio (AFR) and engine safety parameters, and consult and comply with all applicable local, national, and regional laws and vehicle inspection regulations before operating a modified vehicle.
       </p>
     </footer>
+  </div>
+
+  <div id="privacy_modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacy_modal_title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="privacy_modal_title" data-i18n="privacyModalTitle">Cookie &amp; Privacy Notice (EU / GDPR)</h2>
+        <button type="button" id="btn_privacy_close" class="btn-ghost" data-i18n="privacyCloseBtn">Close</button>
+      </div>
+      <div class="modal-body">
+        <h3 data-i18n="privacyNoCookiesTitle">1. No Tracking or Profiling Cookies</h3>
+        <p data-i18n="privacyNoCookiesBody">This website does not set any advertising, analytics, social media, or third-party tracking cookies, and does not load external fonts, trackers, or scripts. No personal data is collected, sold, or profiled by the site owner.</p>
+        <h3 data-i18n="privacyLocalStorageTitle">2. Strictly Necessary Local Storage</h3>
+        <p data-i18n="privacyLocalStorageBody">To remember your explicit interface preferences directly in your browser, this app uses only technical local storage keys: "super-iat-lang" (language EN/IT) and "super-iat-theme" (dark/light theme). This data stays exclusively on your device, is never transmitted to any server, and can be cleared anytime from your browser settings. Under Article 5(3) of the EU ePrivacy Directive, strictly technical storage required for user-requested preferences does not require a tracking consent banner.</p>
+        <h3 data-i18n="privacyHostingTitle">3. Hosting (GitHub Pages)</h3>
+        <p data-i18n="privacyHostingBody">When hosted on GitHub Pages, GitHub (GitHub, Inc.) may automatically collect standard technical server logs (such as IP address and request timestamp) strictly for security, abuse prevention, and service reliability, in accordance with the GitHub Privacy Statement. All calculator inputs and results are processed exclusively client-side in your browser.</p>
+        <h3 data-i18n="privacyRightsTitle">4. Your Rights &amp; Contact</h3>
+        <p data-i18n="privacyRightsBody">Because this tool does not store personal data on any server controlled by the author, there are no personal user accounts or server-side records to request, modify, or erase. If you have questions, please open an issue on the GitHub repository linked in the footer.</p>
+      </div>
+    </div>
   </div>
 
   <div id="mobile_sticky_bar" class="mobile-sticky-bar" aria-live="polite">

@@ -127,7 +127,7 @@ export function createWizardController({
 }) {
   const wizState = {
     step: 1,
-    presetId: 'bmw',
+    presetId: '',
     gainPct: 7.2,
   };
 
@@ -137,14 +137,13 @@ export function createWizardController({
     const isKnownPreset = OEM_PRESETS.some(
       (p) => p.id === appState.presetId && p.rOem !== null && p.bOem !== null
     );
-    wizState.presetId = isKnownPreset ? appState.presetId : 'bmw';
+    wizState.presetId = isKnownPreset ? appState.presetId : '';
     wizState.gainPct = Number.isFinite(appState.gainPct) ? appState.gainPct : 7.2;
     wizState.step = 1;
   }
 
   function getSelectedPreset() {
-    return OEM_PRESETS.find((p) => p.id === wizState.presetId && p.rOem !== null)
-      ?? OEM_PRESETS[0];
+    return OEM_PRESETS.find((p) => p.id === wizState.presetId && p.rOem !== null) ?? null;
   }
 
   function renderStepper(lang) {
@@ -176,6 +175,9 @@ export function createWizardController({
       const txtSpan = el('span', 'wizard-step-txt', lbl);
       btn.append(numSpan, txtSpan);
       btn.addEventListener('click', () => {
+        if (stepNum > 1 && !wizState.presetId) {
+          return;
+        }
         if (stepNum <= wizState.step || stepNum <= TOTAL_STEPS) {
           wizState.step = stepNum;
           render();
@@ -195,7 +197,7 @@ export function createWizardController({
     return head;
   }
 
-  function renderFooterNav(lang, { showBack = true, showNext = true, nextLabel = null } = {}) {
+  function renderFooterNav(lang, { showBack = true, showNext = true, nextLabel = null, nextDisabled = false } = {}) {
     const nav = el('div', 'wizard-nav');
 
     if (showBack) {
@@ -214,8 +216,10 @@ export function createWizardController({
     if (showNext) {
       const nextBtn = el('button', 'btn-primary btn-icon-label wizard-next-btn');
       nextBtn.type = 'button';
+      nextBtn.disabled = Boolean(nextDisabled);
       nextBtn.append(el('span', '', nextLabel ?? t(lang, 'wizNext')), createUiIcon('arrowRight', 'ui-icon ui-icon-sm'));
       nextBtn.addEventListener('click', () => {
+        if (nextBtn.disabled) return;
         wizState.step = Math.min(TOTAL_STEPS, wizState.step + 1);
         render();
       });
@@ -225,10 +229,33 @@ export function createWizardController({
     return nav;
   }
 
+  function makeWizardHeading(lang, titleKey, ariaKey, tipKey, tipId) {
+    const headWrap = el('div', 'section-head-row wizard-head-row');
+    headWrap.appendChild(el('h2', 'wizard-title', t(lang, titleKey)));
+
+    const btn = el('button', 'info-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', tipId);
+    btn.setAttribute('data-info-toggle', tipId);
+    btn.setAttribute('aria-label', t(lang, ariaKey));
+    btn.appendChild(createUiIcon('info', 'ui-icon ui-icon-sm'));
+    headWrap.appendChild(btn);
+
+    const tip = el('p', 'info-popover', t(lang, tipKey));
+    tip.id = tipId;
+    tip.setAttribute('role', 'region');
+    tip.hidden = true;
+
+    const holder = el('div', 'wizard-heading-group');
+    holder.append(headWrap, tip);
+    return holder;
+  }
+
   function renderStep1(lang) {
     const wrap = el('div', 'wizard-body');
     wrap.append(
-      el('h2', 'wizard-title', t(lang, 'wizStep1Title')),
+      makeWizardHeading(lang, 'wizStep1Title', 'infoAriaWiz1', 'infoTipWiz1', 'tip_wiz1'),
       el('p', 'wizard-subtitle', t(lang, 'wizStep1Sub'))
     );
 
@@ -276,14 +303,18 @@ export function createWizardController({
     });
     wrap.appendChild(unknownBtn);
 
-    wrap.appendChild(renderFooterNav(lang, { showBack: false, showNext: true }));
+    if (!wizState.presetId) {
+      wrap.appendChild(el('p', 'wizard-select-hint', t(lang, 'wizStep1SelectHint')));
+    }
+
+    wrap.appendChild(renderFooterNav(lang, { showBack: false, showNext: true, nextDisabled: !wizState.presetId }));
     return wrap;
   }
 
   function renderStep2(lang) {
     const wrap = el('div', 'wizard-body');
     wrap.append(
-      el('h2', 'wizard-title', t(lang, 'wizStep2Title')),
+      makeWizardHeading(lang, 'wizStep2Title', 'infoAriaWiz2', 'infoTipWiz2', 'tip_wiz2'),
       el('p', 'wizard-subtitle', t(lang, 'wizStep2Sub'))
     );
 
@@ -317,6 +348,10 @@ export function createWizardController({
 
   function renderResult(lang) {
     const preset = getSelectedPreset();
+    if (!preset) {
+      wizState.step = 1;
+      return renderStep1(lang);
+    }
     const seriesEntry = SERIES_CATALOG.e6;
     const rec = buildSimpleRecommendation({
       rOem: preset.rOem,
@@ -328,7 +363,7 @@ export function createWizardController({
 
     const wrap = el('div', 'wizard-body');
     wrap.append(
-      el('h2', 'wizard-title', t(lang, 'wizResultTitle')),
+      makeWizardHeading(lang, 'wizResultTitle', 'infoAriaWiz3', 'infoTipWiz3', 'tip_wiz3'),
       el('p', 'wizard-subtitle', t(lang, 'wizResultSub'))
     );
 
@@ -588,6 +623,21 @@ export function createWizardController({
     return wrap;
   }
 
+  function renderLegalNotice(lang) {
+    const notice = el('aside', 'legal-notice');
+    notice.setAttribute('role', 'note');
+
+    const head = el('div', 'legal-notice-head');
+    head.append(
+      createUiIcon('alertTriangle', 'ui-icon ui-icon-sm'),
+      el('strong', 'legal-notice-title', t(lang, 'legalNoticeTitle'))
+    );
+
+    const body = el('p', 'legal-notice-body', t(lang, 'legalNoticeBody'));
+    notice.append(head, body);
+    return notice;
+  }
+
   function render() {
     const lang = normalizeLang(getLang());
     const fragment = document.createDocumentFragment();
@@ -601,6 +651,7 @@ export function createWizardController({
       fragment.appendChild(renderResult(lang));
     }
 
+    fragment.appendChild(renderLegalNotice(lang));
     container.replaceChildren(fragment);
   }
 

@@ -22,13 +22,14 @@ import {
   syncControlsFromState,
   syncDeriveSectionState,
 } from './ui.js';
-import { t } from './i18n.js';
+import { detectBrowserLang, t } from './i18n.js';
 import { createWizardController } from './wizard.js';
 
 function init() {
   const { overrides, hasExplicitLang } = readStateFromUrl(window.location.search);
   const storedLang = loadStoredLang();
-  const initialLang = hasExplicitLang ? overrides.lang : (storedLang || DEFAULT_STATE.lang);
+  const browserLang = detectBrowserLang(navigator.languages, navigator.language);
+  const initialLang = hasExplicitLang ? overrides.lang : (storedLang ?? browserLang ?? DEFAULT_STATE.lang);
 
   const state = {
     ...DEFAULT_STATE,
@@ -36,7 +37,11 @@ function init() {
     lang: initialLang,
   };
 
-  state.presetId = findMatchingPreset(state.rOem, state.bOem);
+  if (Number.isFinite(state.rOem) && Number.isFinite(state.bOem)) {
+    state.presetId = findMatchingPreset(state.rOem, state.bOem);
+  } else {
+    state.presetId = '';
+  }
 
   const initialTheme = loadStoredTheme();
   document.documentElement.dataset.theme = initialTheme;
@@ -52,8 +57,9 @@ function init() {
     });
   };
 
-  // Guided Wizard toggle (starts in Advanced view per user preference)
-  let wizardOpen = false;
+  // Default landing view: Guided Wizard unless URL carries a shared calculator setup
+  const hasSharedSetupParams = Object.keys(overrides).some((k) => k !== 'lang');
+  let wizardOpen = !hasSharedSetupParams;
   const wizardPanel = document.getElementById('wizard_panel');
   const advancedView = document.getElementById('advanced_view');
   const validationAlert = document.getElementById('validation_alert');
@@ -94,9 +100,11 @@ function init() {
     getLang: () => state.lang,
     onUnknownSensor: () => {
       state.presetId = 'custom';
+      state.rOem = null;
+      state.bOem = null;
       clearDeriveFeedback();
       setWizardOpen(false);
-      document.getElementById('r_oem')?.focus();
+      document.getElementById('meas_r')?.focus();
     },
     onOpenAdvanced: (payload) => {
       state.presetId = payload.presetId;
@@ -182,13 +190,9 @@ function init() {
   const rOemEl = document.getElementById('r_oem');
   const bOemEl = document.getElementById('b_oem');
   const deriveBtn = document.getElementById('btn_derive');
-  const deriveBtn1pt = document.getElementById('derive_btn_1pt');
-  const deriveBtn2pt = document.getElementById('derive_btn_2pt');
-  const deriveRow2 = document.getElementById('derive_row_2');
   const measREl = document.getElementById('meas_r');
   const measTEl = document.getElementById('meas_t');
   const measR2El = document.getElementById('meas_r2');
-  const measT2El = document.getElementById('meas_t2');
 
   presetEl?.addEventListener('change', () => {
     const selected = OEM_PRESETS.find((item) => item.id === presetEl.value);
@@ -202,18 +206,32 @@ function init() {
       if (bOemEl) bOemEl.value = String(selected.bOem);
       refresh();
     } else if (presetEl.value === 'custom') {
-      rOemEl?.focus();
-      rOemEl?.select();
+      state.rOem = null;
+      state.bOem = null;
+      if (rOemEl) rOemEl.value = '';
+      if (bOemEl) bOemEl.value = '';
+      refresh();
+      measREl?.focus();
+    } else {
+      state.rOem = null;
+      state.bOem = null;
+      if (rOemEl) rOemEl.value = '';
+      if (bOemEl) bOemEl.value = '';
+      refresh();
     }
   });
 
   const handleOemManualEdit = () => {
-    const nextR = rOemEl ? Number.parseFloat(rOemEl.value) : Number.NaN;
-    const nextB = bOemEl ? Number.parseFloat(bOemEl.value) : Number.NaN;
+    const rawR = rOemEl ? rOemEl.value.trim() : '';
+    const rawB = bOemEl ? bOemEl.value.trim() : '';
+    const nextR = rawR === '' ? null : Number.parseFloat(rawR);
+    const nextB = rawB === '' ? null : Number.parseFloat(rawB);
     state.rOem = nextR;
     state.bOem = nextB;
     if (Number.isFinite(nextR) && Number.isFinite(nextB)) {
       state.presetId = findMatchingPreset(nextR, nextB);
+    } else if (rawR === '' && rawB === '') {
+      state.presetId = state.presetId === 'custom' ? 'custom' : '';
     } else {
       state.presetId = 'custom';
     }
@@ -223,17 +241,6 @@ function init() {
 
   rOemEl?.addEventListener('input', handleOemManualEdit);
   bOemEl?.addEventListener('input', handleOemManualEdit);
-
-  const switchDeriveMode = (nextMode) => {
-    state.deriveMode = nextMode === '2pt' ? '2pt' : '1pt';
-    clearDeriveFeedback();
-    syncControlsFromState(state);
-    if (deriveRow2) {
-      deriveRow2.hidden = state.deriveMode !== '2pt';
-    }
-  };
-  deriveBtn1pt?.addEventListener('click', () => switchDeriveMode('1pt'));
-  deriveBtn2pt?.addEventListener('click', () => switchDeriveMode('2pt'));
 
   deriveBtn?.addEventListener('click', () => handleDeriveOem(state, refresh));
   const deriveOnEnter = (evt) => {
@@ -245,7 +252,6 @@ function init() {
   measREl?.addEventListener('keydown', deriveOnEnter);
   measTEl?.addEventListener('keydown', deriveOnEnter);
   measR2El?.addEventListener('keydown', deriveOnEnter);
-  measT2El?.addEventListener('keydown', deriveOnEnter);
 
   // Section 2: Fuel enrichment slider (with preset detent snap), fine stepper & preset buttons
   const gainEl = document.getElementById('gain');
@@ -353,7 +359,6 @@ function init() {
     if (measREl) measREl.value = '';
     if (measTEl) measTEl.value = '';
     if (measR2El) measR2El.value = '';
-    if (measT2El) measT2El.value = '';
     clearDeriveFeedback();
     try {
       window.history.replaceState(null, '', window.location.pathname);
@@ -463,7 +468,73 @@ function init() {
     window.print();
   });
 
+  // Accessible info popover toggles (works for both static Advanced & dynamic Wizard sections)
+  const closeAllInfoPopovers = (exceptId = null) => {
+    for (const pop of document.querySelectorAll('.info-popover')) {
+      if (pop.id !== exceptId) {
+        pop.hidden = true;
+      }
+    }
+    for (const btn of document.querySelectorAll('[data-info-toggle]')) {
+      const targetId = btn.getAttribute('data-info-toggle');
+      const isOpen = targetId === exceptId && exceptId !== null;
+      btn.setAttribute('aria-expanded', String(isOpen));
+      btn.classList.toggle('is-open', isOpen);
+    }
+  };
+
+  document.addEventListener('click', (evt) => {
+    const targetEl = evt.target instanceof Element ? evt.target : null;
+    const toggleBtn = targetEl?.closest?.('[data-info-toggle]');
+    if (toggleBtn) {
+      evt.stopPropagation();
+      const tipId = toggleBtn.getAttribute('data-info-toggle');
+      const pop = tipId ? document.getElementById(tipId) : null;
+      if (!pop) return;
+      const willOpen = pop.hidden;
+      closeAllInfoPopovers(willOpen ? tipId : null);
+      if (willOpen) {
+        pop.hidden = false;
+      }
+      return;
+    }
+    if (!targetEl?.closest?.('.info-popover')) {
+      closeAllInfoPopovers();
+    }
+  });
+
+  // Cookie & Privacy Notice modal (EU / GDPR compliant technical disclosure)
+  const privacyModal = document.getElementById('privacy_modal');
+  const btnPrivacy = document.getElementById('btn_privacy');
+  const btnPrivacyClose = document.getElementById('btn_privacy_close');
+  const setPrivacyOpen = (open) => {
+    if (!privacyModal) return;
+    privacyModal.hidden = !open;
+    if (open) {
+      btnPrivacyClose?.focus();
+    } else {
+      btnPrivacy?.focus();
+    }
+  };
+  btnPrivacy?.addEventListener('click', () => setPrivacyOpen(true));
+  btnPrivacyClose?.addEventListener('click', () => setPrivacyOpen(false));
+  privacyModal?.addEventListener('click', (evt) => {
+    if (evt.target === privacyModal) {
+      setPrivacyOpen(false);
+    }
+  });
+
+  document.addEventListener('keydown', (evt) => {
+    if (evt.key === 'Escape') {
+      closeAllInfoPopovers();
+      if (privacyModal && !privacyModal.hidden) {
+        setPrivacyOpen(false);
+      }
+    }
+  });
+
   refresh();
+  setWizardOpen(wizardOpen, { syncState: wizardOpen });
 }
 
 if (document.readyState === 'loading') {
