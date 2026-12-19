@@ -23,9 +23,17 @@ export const INPUT_LIMITS = Object.freeze({
   measTMax: 100.0,
 });
 
+export const OEM_PRESET_GROUPS = Object.freeze([
+  Object.freeze({ id: 'european', label: 'European / BMW / Marelli / Bosch' }),
+  Object.freeze({ id: 'japanese', label: 'Japanese / Triumph / Denso / Keihin' }),
+  Object.freeze({ id: 'universal', label: 'Aftermarket / Industrial / Custom' }),
+]);
+
 export const OEM_PRESETS = Object.freeze([
+  // European / BMW / Marelli / Bosch
   Object.freeze({
     id: 'bmw',
+    group: 'european',
     label: 'BMW Motorrad (F800GS, R1200, K1200/1300) — 5.0 kΩ / B=3960K',
     shortName: 'BMW Motorrad',
     rOem: 5.0,
@@ -33,13 +41,41 @@ export const OEM_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'italian_ktm',
+    group: 'european',
     label: 'Ducati / KTM / Moto Guzzi / Aprilia (Marelli/Bosch) — 2.2 kΩ / B=3900K',
     shortName: 'Ducati / KTM / Guzzi / Aprilia',
     rOem: 2.2,
     bOem: 3900,
   }),
   Object.freeze({
+    id: 'marelli_ats',
+    group: 'european',
+    label: 'Magneti Marelli ATS04 / ATS05 (Ducati / Aprilia / MV) — 3.0 kΩ / B=4040K',
+    shortName: 'Marelli ATS04/05',
+    rOem: 3.0,
+    bOem: 4040,
+  }),
+  Object.freeze({
+    id: 'bosch_039',
+    group: 'european',
+    label: 'Bosch 0 280 130 039 (NTC M12-L Motorsport) — 2.04 kΩ / B=3450K',
+    shortName: 'Bosch 039',
+    rOem: 2.04,
+    bOem: 3450,
+  }),
+  Object.freeze({
+    id: 'bosch_085',
+    group: 'european',
+    label: 'Bosch 0 280 130 085 (Open-Element Airbox) — 1.98 kΩ / B=3370K',
+    shortName: 'Bosch 085',
+    rOem: 1.98,
+    bOem: 3370,
+  }),
+
+  // Japanese / Triumph / Denso / Keihin
+  Object.freeze({
     id: 'jp_denso',
+    group: 'japanese',
     label: 'Honda / Yamaha / Kawasaki (Denso/Keihin) — 2.5 kΩ / B=3950K',
     shortName: 'Honda / Yamaha / Kawasaki',
     rOem: 2.5,
@@ -47,20 +83,49 @@ export const OEM_PRESETS = Object.freeze([
   }),
   Object.freeze({
     id: 'suzuki_triumph',
+    group: 'japanese',
     label: 'Suzuki / Triumph — 3.3 kΩ / B=3950K',
     shortName: 'Suzuki / Triumph',
     rOem: 3.3,
     bOem: 3950,
   }),
   Object.freeze({
+    id: 'denso_keihin_2k',
+    group: 'japanese',
+    label: 'Denso / Keihin Standard 2.0 kΩ — 2.0 kΩ / B=3950K',
+    shortName: 'Denso / Keihin 2k',
+    rOem: 2.0,
+    bOem: 3950,
+  }),
+
+  // Aftermarket / Industrial / Custom
+  Object.freeze({
+    id: 'gm_delphi',
+    group: 'universal',
+    label: 'GM / Delphi 25036751 (Standalone ECU / MegaSquirt) — 2.75 kΩ / B=3975K',
+    shortName: 'GM / Delphi',
+    rOem: 2.75,
+    bOem: 3975,
+  }),
+  Object.freeze({
     id: 'industrial_10k',
+    group: 'universal',
     label: 'Industrial / Custom Sensors — 10.0 kΩ / B=3950K',
     shortName: 'Custom 10 kΩ',
     rOem: 10.0,
     bOem: 3950,
   }),
   Object.freeze({
+    id: 'ntc_10k_3435',
+    group: 'universal',
+    label: 'Precision NTC 10 kΩ / B=3435K (Semitec 103AT / Vishay)',
+    shortName: 'NTC 10k B3435',
+    rOem: 10.0,
+    bOem: 3435,
+  }),
+  Object.freeze({
     id: 'custom',
+    group: 'universal',
     label: 'Custom (Manual / Measured)',
     shortName: 'Custom',
     rOem: null,
@@ -86,6 +151,14 @@ export const BETA_PRESETS = Object.freeze([
 ]);
 
 export const SERIES_CATALOG = Object.freeze({
+  e6: Object.freeze({
+    id: 'e6',
+    label: 'Standard E6 NTCs (Easiest to Source)',
+    values: Object.freeze([
+      1.0, 1.5, 2.2, 3.3, 4.7, 6.8, 10.0, 15.0, 22.0, 33.0, 47.0, 68.0,
+      100.0, 150.0, 220.0,
+    ]),
+  }),
   commercial: Object.freeze({
     id: 'commercial',
     label: 'Commercial NTCs (Full E12 + 2k/5k/20k/50k/200k)',
@@ -123,6 +196,29 @@ export const TEST_TEMPERATURES_C = Object.freeze([
 
 export const HIGHLIGHT_TEMPERATURES_C = new Set([20, 21, 25]);
 
+export const TOLERANCE_OPTIONS = Object.freeze([0, 1, 5]);
+
+export const SAFETY_LIMITS = Object.freeze({
+  highGainPct: 10.0,
+  lowEcuTempC: -20.0,
+});
+
+export const WIZARD_MARKET_BETAS = Object.freeze([
+  Object.freeze({ value: 3950, priority: 1, availability: 'easy' }),
+  Object.freeze({ value: 3435, priority: 2, availability: 'common' }),
+  Object.freeze({ value: 3977, priority: 2, availability: 'common' }),
+  Object.freeze({ value: 4100, priority: 3, availability: 'specialty' }),
+  Object.freeze({ value: 4250, priority: 3, availability: 'specialty' }),
+]);
+
+export const WIZARD_RULES = Object.freeze({
+  singleErrThresholdPct: 2.0,
+  maxPairRatio: 10.0,
+  maxBalancedPairErrPct: 2.0,
+  maxBalancedErrorIncreasePct: 2.0,
+  easyBeta: 3950,
+});
+
 export const DEFAULT_STATE = Object.freeze({
   lang: 'en',
   presetId: 'bmw',
@@ -134,4 +230,10 @@ export const DEFAULT_STATE = Object.freeze({
   betaPreset: '4250',
   bTestCustom: 4250,
   chartMode: 'enrichment',
+  tolerancePct: 0,
+  deriveMode: '1pt',
+  customSimEnabled: false,
+  customSimMode: 'replace_parallel',
+  customSimR1: 18.0,
+  customSimR2: 47.0,
 });
