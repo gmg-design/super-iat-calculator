@@ -221,9 +221,9 @@ export const WIZARD_RULES = Object.freeze({
 
 export const DEFAULT_STATE = Object.freeze({
   lang: 'en',
-  presetId: 'bmw',
-  rOem: 5.0,
-  bOem: 3960,
+  presetId: '',
+  rOem: null,
+  bOem: null,
   gainPct: 7.2,
   seriesKey: 'commercial',
   selectedConfigId: 'replace_par_1',
@@ -231,7 +231,6 @@ export const DEFAULT_STATE = Object.freeze({
   bTestCustom: 4250,
   chartMode: 'enrichment',
   tolerancePct: 0,
-  deriveMode: '1pt',
   customSimEnabled: false,
   customSimMode: 'replace_parallel',
   customSimR1: 18.0,

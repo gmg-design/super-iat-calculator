@@ -4,6 +4,20 @@ All notable changes to **Super IAT Calculator & NTC Matcher** are documented in 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-19
+
+### Changed
+- **Default landing view set to Guided Wizard**: Visitors without a shared setup URL (`?r=...`) now land directly in the 3-step `E6` **Guided Wizard**; shared setup links continue opening directly in **Advanced** mode so shared parameters remain immediately visible.
+
+### Added
+- **Browser language auto-detection**: Added `detectBrowserLang()` so first-time visitors with Italian as their primary browser language automatically see IT, while all other languages default to EN (explicit `?lang=` URL overrides and manual `EN/IT` header selections saved in `localStorage` still take precedence). Fixed `loadStoredLang()` to return `null` when no explicit preference is saved.
+- **EU/GDPR Cookie & Privacy Notice**: Added a concise footer notice (`No tracking or profiling cookies`) and an accessible bilingual **`Cookie & Privacy`** modal detailing zero cookies/trackers, strictly necessary technical `localStorage` keys (`super-iat-lang`, `super-iat-theme`), GitHub Pages server log hosting transparency, and data-subject rights under the EU ePrivacy Directive & GDPR.
+- **No default IAT preselection**: Both the **Guided Wizard** (Step 1 `Next` disabled until a card is tapped) and **Advanced** mode (`#preset` placeholder, calm `#select_sensor_prompt` banner, results hidden until selected) now explicitly require choosing a motorcycle/sensor preset or calibrating a Custom sensor. Shared setup URLs (`?r=...&b=...`) continue loading directly into Advanced mode.
+- **Streamlined 2-point calibration (`Ambient + 0°C`)**: Replaced the `1-pt / 2-pt` toggle in Card 1 with a single 2-point multimeter flow (Reading 1 at ambient temp + Reading 2 in a fixed `0°C` ice-water bath) for accurate `R25` + `Beta` derivation.
+- **Dedicated `0°C` ice-bath info tooltip (`i`)**: Added an accessible info button next to the fixed `0°C` reference row (clickable even before unlocking Custom) explaining how to prepare an accurate `0.0°C` crushed ice-water slurry while keeping sensor pins dry.
+- **Interactive section info popovers (`i`)**: Added accessible circular info buttons (`aria-expanded`, `aria-controls`, `Escape`/outside-click dismissal, print-hidden) with concise bilingual EN/IT explanations across all sections of both **Advanced** mode (Sections 1–5 + simulation bar) and the 3-step **Guided Wizard**.
+- **Bilingual legal disclaimer & road-legality notice**: Added a prominent inline legal notice box inside the Wizard (`legalNoticeTitle` / `legalNoticeBody`) and expanded the EN/IT footer disclaimer (`footerDisclaimer`) covering "as is" no-warranty terms, full limitation of liability for vehicle modifications/damages/injuries, potential emissions/homologation/road-worthiness impact, and obligation to comply with applicable local and national laws.
+
 ## [2.2.0] - 2026-12-19
 
 ### Added

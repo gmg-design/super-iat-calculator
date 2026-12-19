@@ -9,7 +9,7 @@ import {
   SERIES_CATALOG,
   TEST_TEMPERATURES_C,
 } from '../js/constants.js';
-import { TRANSLATIONS, getPresetGroupLabel, getPresetShortName, normalizeLang, t } from '../js/i18n.js';
+import { TRANSLATIONS, detectBrowserLang, getPresetGroupLabel, getPresetShortName, normalizeLang, t } from '../js/i18n.js';
 import {
   buildCustomConfig,
   calculateTargetParams,
@@ -243,6 +243,12 @@ test('EN and IT translations have 100% key parity and safe interpolation', () =>
   assert.equal(normalizeLang('en-US'), 'en');
   assert.equal(normalizeLang('it-IT'), 'it');
   assert.equal(normalizeLang('fr'), 'en');
+  assert.equal(detectBrowserLang(['it-IT', 'en-US']), 'it');
+  assert.equal(detectBrowserLang(['it-CH']), 'it');
+  assert.equal(detectBrowserLang([], 'it'), 'it');
+  assert.equal(detectBrowserLang(['en-US', 'it-IT']), 'en');
+  assert.equal(detectBrowserLang(['fr-FR', 'de-DE']), 'en');
+  assert.equal(detectBrowserLang([], ''), 'en');
   assert.equal(t('it', 'deriveSuccess', { r25: '5.00', preset: 'BMW Motorrad' }).includes('5.00'), true);
   assert.equal(getPresetShortName('en', 'custom'), 'Custom');
   assert.equal(getPresetShortName('it', 'custom'), 'Personalizzato');
