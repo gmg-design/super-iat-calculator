@@ -25,33 +25,39 @@ URL pubblico (una volta attivato GitHub Pages): **`https://gmg-design.github.io/
 
 ---
 
-## Funzionalità (v2.0)
+## Funzionalità (v2.2)
 
-- **Preset OEM & Calcolo $R_{25}$ da Multimetro**: Preset pronti per le principali ECU moto (`BMW`, `Ducati/KTM/Guzzi/Aprilia`, `Honda/Yamaha/Kawasaki`, `Suzuki/Triumph`, `10 kΩ Custom`), più calcolatore inverso per ricavare la $R_{25}$ nominale da una lettura a temperatura ambiente col tester.
-- **Calcolo Target Prestazionale**: Determina $R_{25}$ target, shift termico ($\Delta T$), AFR stimato nei transitori, costante Beta ideale ($B_{\text{ideale}}$) per curva piatta e resistenza necessaria per modulo esterno in serie.
-- **Solver a 6 Topologie Commerciali**: Analizza i cataloghi **NTC Commerciali**, **E12 Completa** ed **E24 Estesa** trovando le migliori soluzioni per:
+- **Preset OEM & Calibrazione Multimetro 1 pt / 2 pt**: Preset pronti per le principali ECU moto (`BMW`, `Ducati/KTM/Guzzi/Aprilia`, `Honda/Yamaha/Kawasaki`, `Suzuki/Triumph`, `10 kΩ Custom`), più calibrazione inversa a **1 punto** (derivazione $R_{25}$) e a **2 punti** (derivazione esatta di $R_{25}$ e $B_{\text{oem}}$).
+- **Target Prestazionale & Avvisi Sicurezza**: Slider con **scatti magnetici sui 4 preset** (`5.0%`, `6.5%`, `7.2%`, `8.5%`) per uso touch, stepper fine `− / +` da `0.1%` con campo numerico, tasto `Reset`, KPI ($R_{25}$ target, $\Delta T$, AFR, $B_{\text{ideale}}$) e avvisi dinamici non bloccanti per arricchimenti estremi (`> +10%`) o letture ECU molto fredde (`< -20°C`).
+- **Matcher NTC a 4 Opzioni + Simulatore Componenti Propri**: Analizza i cataloghi **E6 Standard**, **NTC Commerciali**, **E12 Completa** ed **E24 Estesa** per la sostituzione interna diretta:
   1. Sostituzione Interna — 2 NTC in Parallelo (Top Precisione)
   2. Sostituzione Interna — 2 NTC in Parallelo (Alternativa)
   3. Sostituzione Interna — 2 NTC in Serie
   4. Sostituzione Interna — 1 NTC Singola
-  5. Modulo Esterno in Serie alla IAT OEM — 2 NTC in Parallelo
-  6. Modulo Esterno in Serie alla IAT OEM — 1 NTC Singola
-- **Grafico SVG Curva Termica (`0°C – 40°C`)**: Switch tra **Arricchimento (%)** reale vs target e **Resistenza (kΩ)** modificata vs OEM, con tooltip sui punti e indicatore di stabilità termica (`Min`, `Max`, escursione).
-- **Tabella Collaudo Multimetro Dinamica (`0°C – 40°C`)**: Selezionando qualsiasi riga nella Sezione 3 si aggiornano grafico e tabella di collaudo con colonne dinamiche, formattazione uniforme `0.01 kΩ`, fisica esatta dual-Beta per moduli in serie, selettore Beta personalizzabile (incluso $B_{\text{ideale}}$ automatico), **esportazione CSV** per Excel e **stampa scheda A4**.
-- **Bilingue EN / IT & Utility da Officina**: Inglese principale con selettore istantaneo **EN / IT**, link condivisibile del setup (`?lang=...&r=...&b=...&g=...`) e toggle opzionale **Tema Scuro / Chiaro**.
+  - Pannello espandibile **Simula NTC già in possesso** per testare valori `R1` / `R2` liberi direttamente nel grafico e nella tabella collaudo.
+- **Grafico SVG Curva Termica (`0°C – 40°C`)**: Barra simulazione condivisa (`Beta` + `Tolleranza ±1% / ±5%`) sopra il grafico, legenda HTML/CSS, **crosshair + tooltip floating** per mouse e touch, indicatore di stabilità termica (`Min`, `Max`, escursione) e banda sfumata di tolleranza.
+- **Tabella Collaudo Multimetro (`0°C – 40°C`)**: Colonne dinamiche per la configurazione attiva, colonna temperatura fissa (`sticky`) su mobile, colonna opzionale tolleranza (`min–max kΩ`), formattazione uniforme `0.01 kΩ`, **esportazione CSV** localizzata (`,` in EN, `;` in IT con UTF-8 BOM per Excel) e **scheda stampa A4** con intestazione riepilogativa.
+- **Bilingue EN / IT & Utility da Officina**: Inglese principale con selettore istantaneo **EN / IT**, link condivisibile del setup (`?lang=...&r=...&b=...&g=...&tol=...`) con fallback clipboard per HTTP LAN e toggle **Tema Scuro / Chiaro** con `theme-color` sincronizzato.
+- **Wizard Guidato (`Guided Wizard`)**: Assistente opzionale a 3 passi ottimizzato per touch, avviabile dall'header (la pagina parte sempre in modalità Avanzata). Usa il catalogo **E6** ad alta reperibilità (es. `15 // 100 kΩ` su BMW `+7.2%`), consiglia sempre la sostituzione interna più semplice (`1x NTC Singola` entro `±2.0%` di errore, oppure `2x NTC in Parallelo` bilanciate con `r2 / r1 ≤ 10` e fallback automatico di sicurezza), confronta il Beta commerciale ottimale con il `3950 K` più facile da trovare, mostra la verifica rapida al multimetro a `20°C / 25°C`, permette di copiare la lista spesa e apre direttamente il setup in Avanzata (selezionando `E6`).
 
 ---
 
 ## Preset Sensori OEM Supportati
 
-| Costruttore / Famiglia | $R_{25}$ Nominale | Beta ($B_{25/85}$) | Note |
-| :--- | :---: | :---: | :--- |
-| **BMW Motorrad** (`F800GS`, `R1200`, `K1200/1300`) | `5.0 kΩ` | `3960 K` | Sensore airbox standard BMW |
-| **Ducati / KTM / Moto Guzzi / Aprilia** (`Marelli/Bosch`) | `2.2 kΩ` | `3900 K` | Piattaforme EFI europee comuni |
-| **Honda / Yamaha / Kawasaki** (`Denso/Keihin`) | `2.5 kΩ` | `3950 K` | Sensore airbox standard moto giapponesi |
-| **Suzuki / Triumph** | `3.3 kΩ` | `3950 K` | IAT standard da 3.3 kΩ |
-| **Sensori Industriali / Custom** | `10.0 kΩ` | `3950 K` | Sonde generiche / industriali |
-| **Personalizzato** | Manuale / Derivato | Manuale | Selezionato in automatico modificando i valori |
+| Gruppo | Costruttore / Sensore | $R_{25}$ Nominale | Beta ($B$) | Note |
+| :--- | :--- | :---: | :---: | :--- |
+| Europee | **BMW Motorrad** (`F800GS`, `R1200`, `K1200/1300`) | `5.0 kΩ` | `3960 K` | Sensore airbox standard BMW |
+| Europee | **Ducati / KTM / Moto Guzzi / Aprilia** (`Marelli/Bosch`) | `2.2 kΩ` | `3900 K` | Piattaforme EFI europee comuni |
+| Europee | **Magneti Marelli `ATS04 / ATS05`** | `3.0 kΩ` | `4040 K` | Derivato da `20°C ≈ 3.78 kΩ`, `25°C = 3.0 kΩ` |
+| Europee | **Bosch `0 280 130 039`** (`NTC M12-L`) | `2.04 kΩ` | `3450 K` | Fit `0°C–40°C` su tabella Bosch Motorsport |
+| Europee | **Bosch `0 280 130 085`** (`Open-Element`) | `1.98 kΩ` | `3370 K` | Sensore airbox a risposta rapida |
+| Giapponesi | **Honda / Yamaha / Kawasaki** (`Denso/Keihin`) | `2.5 kΩ` | `3950 K` | Sensore airbox standard moto giapponesi |
+| Giapponesi | **Suzuki / Triumph** | `3.3 kΩ` | `3950 K` | IAT standard da `3.3 kΩ` |
+| Giapponesi | **Denso / Keihin Standard `2.0 kΩ`** | `2.0 kΩ` | `3950 K` | Sonda EFI universale `2.0 kΩ` |
+| Aftermarket | **GM / Delphi `25036751`** | `2.75 kΩ` | `3975 K` | ECU standalone / MegaSquirt (fit `0°C–40°C`) |
+| Aftermarket | **Sensori Industriali / Custom** | `10.0 kΩ` | `3950 K` | Sonde generiche / industriali |
+| Aftermarket | **NTC di Precisione `10 kΩ / B3435`** | `10.0 kΩ` | `3435 K` | Curva standard Semitec `103AT` / Vishay |
+| Aftermarket | **Personalizzato** | Manuale / Derivato | Manuale / Derivato | Selezionato in automatico modificando i valori |
 
 ---
 
@@ -60,16 +66,15 @@ URL pubblico (una volta attivato GitHub Pages): **`https://gmg-design.github.io/
 1. **Equazione NTC Beta a 2 Parametri**:
    $$R(T) = R_{25} \cdot \exp\left(B\left(\frac{1}{T} - \frac{1}{T_{\text{ref}}}\right)\right), \qquad T_{\text{ref}} = 298.15\text{ K } (25\,^\circ\text{C})$$
 
-2. **Scala Densità Aria (Legge dei Gas Ideali)**:
+2. **Derivazione Beta a 2 Punti**:
+   $$B = \frac{\ln(R_1 / R_2)}{\frac{1}{T_1} - \frac{1}{T_2}}, \qquad R_{25} = \frac{R_1}{\exp\left(B\left(\frac{1}{T_1} - \frac{1}{T_{\text{ref}}}\right)\right)}$$
+
+3. **Scala Densità Aria (Legge dei Gas Ideali)**:
    $$k_{\text{fuel}} = 1 + \frac{\text{Gain}\%}{100} = \frac{T_{\text{reale}}}{T_{\text{sim}}}, \qquad T_{\text{sim}} = \frac{T_{\text{ref}}}{k_{\text{fuel}}}$$
 
-3. **Beta Ideale per Curva di Arricchimento Piatta**:
+4. **Beta Ideale per Curva di Arricchimento Piatta**:
    $$B_{\text{ideale}} = B_{\text{oem}} \cdot k_{\text{fuel}}$$
    Quando il modulo sostitutivo eguaglia $R_{\text{target}}$ a $25\,^\circ\text{C}$ e ha $B = B_{\text{ideale}}$, la percentuale di arricchimento rimane costante lungo tutto l'intervallo `0°C – 40°C`.
-
-4. **Fisica Reale del Modulo Esterno in Serie**:
-   Mantenendo la IAT originale in serie a una rete NTC esterna, la resistenza totale vista dalla ECU somma due curve termiche distinte:
-   $$R_{\text{tot}}(T) = R_{\text{oem}}(T, B_{\text{oem}}) + R_{\text{mod}}(T, B_{\text{test}})$$
 
 ---
 
@@ -97,6 +102,7 @@ URL pubblico (una volta attivato GitHub Pages): **`https://gmg-design.github.io/
 │   ├── physics.js                # Motore termodinamico puro e solver NTC
 │   ├── chart.js                  # Renderer grafico SVG a zero dipendenze
 │   ├── ui.js                     # Controller DOM, URL condivisibile, export CSV, tema
+│   ├── wizard.js                 # Controller Wizard Guidato a 3 passi e lista spesa
 │   └── app.js                    # Entry point ES Module e binding eventi
 ├── tests/
 │   └── physics.test.mjs          # Suite unit test Node a zero dipendenze (node:test)

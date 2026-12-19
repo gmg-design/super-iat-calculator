@@ -28,7 +28,7 @@
           <div class="brand-copy">
             <div class="title-row">
               <h1 data-i18n="appTitle">Super IAT Calculator &amp; NTC Matcher</h1>
-              <span class="version-pill">v2.0</span>
+              <span class="version-pill">v2.2</span>
             </div>
             <p class="subtitle" data-i18n="appSubtitle">
               Universal Intake Air Temperature (IAT) NTC thermistor calculator &amp; bench matcher.
@@ -37,12 +37,29 @@
         </div>
 
         <div class="header-actions">
-          <div class="segmented" role="group" data-i18n-aria="langSwitchAria" aria-label="Language selector">
-            <button type="button" id="lang_btn_en" class="seg-btn is-active" aria-pressed="true">EN</button>
-            <button type="button" id="lang_btn_it" class="seg-btn" aria-pressed="false">IT</button>
+          <div class="segmented segmented-mode" role="group" data-i18n-aria="wizToggleAria" aria-label="Switch between Guided Wizard and Advanced calculator">
+            <button type="button" id="mode_btn_wizard" class="seg-btn" aria-pressed="false" data-i18n="wizToggleToWizard">Wizard</button>
+            <button type="button" id="mode_btn_advanced" class="seg-btn is-active" aria-pressed="true" data-i18n="wizToggleToAdvanced">Advanced</button>
           </div>
-          <button type="button" id="btn_share" class="btn-ghost" data-i18n="shareSetup">Share setup</button>
-          <button type="button" id="btn_theme" class="btn-ghost" aria-pressed="false" data-i18n-aria="themeToggleAria" data-i18n="themeToLight">Light mode</button>
+          <div class="header-utils">
+            <div class="segmented" role="group" data-i18n-aria="langSwitchAria" aria-label="Language selector">
+              <button type="button" id="lang_btn_en" class="seg-btn is-active" aria-pressed="true">EN</button>
+              <button type="button" id="lang_btn_it" class="seg-btn" aria-pressed="false">IT</button>
+            </div>
+            <button type="button" id="btn_share" class="btn-ghost btn-icon-label" data-i18n-aria="shareSetup" aria-label="Share setup">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span class="btn-label" data-i18n="shareSetup">Share setup</span>
+            </button>
+            <button type="button" id="btn_reset" class="btn-ghost btn-icon-label" data-i18n-aria="resetAria" aria-label="Reset all parameters to defaults">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+              <span class="btn-label" data-i18n="resetBtn">Reset</span>
+            </button>
+            <button type="button" id="btn_theme" class="btn-ghost btn-icon-label" aria-pressed="false" data-i18n-aria="themeToggleAria" aria-label="Toggle light or dark color theme">
+              <svg class="ui-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg>
+              <svg class="ui-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <span class="btn-label" data-i18n="themeToLight">Light mode</span>
+            </button>
+          </div>
         </div>
       </div>
       <div class="header-accent-line" aria-hidden="true"></div>
@@ -53,8 +70,29 @@
       <ul id="validation_list"></ul>
     </div>
 
-    <main>
-      <div class="grid">
+    <section id="print_summary" class="print-summary" aria-hidden="true">
+      <div class="print-summary-item">
+        <span data-i18n="printOemLabel">OEM Sensor:</span>
+        <strong id="print_oem_val">—</strong>
+      </div>
+      <div class="print-summary-item">
+        <span data-i18n="printTargetLabel">Target:</span>
+        <strong id="print_target_val">—</strong>
+      </div>
+      <div class="print-summary-item">
+        <span data-i18n="printSetupLabel">Active Setup:</span>
+        <strong id="print_setup_val">—</strong>
+      </div>
+      <div class="print-summary-item">
+        <span data-i18n="printBetaLabel">Test Beta:</span>
+        <strong id="print_beta_val">—</strong>
+      </div>
+    </section>
+
+    <section id="wizard_panel" class="card card-full wizard-panel" hidden></section>
+
+    <main id="advanced_view">
+      <div class="grid input-cards-grid">
         <section class="card" aria-labelledby="sec1_heading">
           <h2 id="sec1_heading" data-i18n="sec1Title">1. Original OEM IAT Sensor Parameters</h2>
 
@@ -67,33 +105,72 @@
           <label for="b_oem" data-i18n="bOemLabel">Original Beta Constant (OEM B25/85 in Kelvin)</label>
           <input type="number" id="b_oem" value="3960" step="10" min="2000" max="6000">
 
-          <label for="meas_r" data-i18n="deriveLabel">Derive OEM R25 from Multimeter Reading (if unknown)</label>
-          <div class="derive-row">
-            <input
-              type="number"
-              id="meas_r"
-              step="0.05"
-              min="0.05"
-              max="500"
-              placeholder="kΩ reading"
-              data-i18n-placeholder="measRPlaceholder"
-              data-i18n-aria="measRAria"
-              aria-label="Measured resistance in kilohms"
-            >
-            <input
-              type="number"
-              id="meas_t"
-              step="0.5"
-              min="-30"
-              max="100"
-              placeholder="Room temp °C"
-              data-i18n-placeholder="measTPlaceholder"
-              data-i18n-aria="measTAria"
-              aria-label="Ambient temperature in degrees Celsius"
-            >
-            <button type="button" id="btn_derive" class="btn-primary" data-i18n="deriveBtn">Calc R25</button>
+          <div id="derive_section" class="derive-section is-disabled">
+            <fieldset id="derive_fieldset" class="derive-fieldset" disabled>
+              <div class="derive-header">
+                <label for="meas_r" class="derive-label" data-i18n="deriveLabel">Derive OEM R25 from Multimeter Reading (if unknown)</label>
+                <div class="segmented segmented-sm" role="group" data-i18n-aria="deriveModeAria" aria-label="Calibration method">
+                  <button type="button" id="derive_btn_1pt" class="seg-btn is-active" aria-pressed="true" data-i18n="deriveMode1pt">1-pt (R25)</button>
+                  <button type="button" id="derive_btn_2pt" class="seg-btn" aria-pressed="false" data-i18n="deriveMode2pt">2-pt (R25 + B)</button>
+                </div>
+              </div>
+              <div class="derive-row">
+                <input
+                  type="number"
+                  id="meas_r"
+                  step="0.05"
+                  min="0.05"
+                  max="500"
+                  placeholder="kΩ reading"
+                  data-i18n-placeholder="measRPlaceholder"
+                  data-i18n-aria="measRAria"
+                  aria-label="Measured resistance in kilohms"
+                >
+                <input
+                  type="number"
+                  id="meas_t"
+                  step="0.5"
+                  min="-30"
+                  max="100"
+                  placeholder="Room temp °C"
+                  data-i18n-placeholder="measTPlaceholder"
+                  data-i18n-aria="measTAria"
+                  aria-label="Ambient temperature in degrees Celsius"
+                >
+              </div>
+              <div id="derive_row_2" class="derive-row derive-row-secondary" hidden>
+                <input
+                  type="number"
+                  id="meas_r2"
+                  step="0.05"
+                  min="0.05"
+                  max="500"
+                  placeholder="kΩ reading 2"
+                  data-i18n-placeholder="measR2Placeholder"
+                  data-i18n-aria="measR2Aria"
+                  aria-label="Second measured resistance in kilohms"
+                >
+                <input
+                  type="number"
+                  id="meas_t2"
+                  step="0.5"
+                  min="-30"
+                  max="100"
+                  placeholder="Temp 2 °C"
+                  data-i18n-placeholder="measT2Placeholder"
+                  data-i18n-aria="measT2Aria"
+                  aria-label="Second temperature in degrees Celsius"
+                >
+              </div>
+              <div class="derive-actions">
+                <button type="button" id="btn_derive" class="btn-primary" data-i18n="deriveBtn">Calc R25</button>
+              </div>
+            </fieldset>
+            <p id="derive_disabled_hint" class="derive-disabled_hint derive-disabled-hint" data-i18n="deriveDisabledHint">
+              Select the Custom preset to calibrate from multimeter readings.
+            </p>
+            <p id="derive_feedback" class="derive-feedback" role="status" aria-live="polite"></p>
           </div>
-          <p id="derive_feedback" class="derive-feedback" role="status" aria-live="polite"></p>
         </section>
 
         <section class="card" aria-labelledby="sec2_heading">
@@ -103,16 +180,48 @@
             <span data-i18n="gainLabelPrefix">Target Fuel Enrichment:</span>
             <strong id="gain_lbl" class="accent-text">+7.2% (Balanced — Standard / Full Range)</strong>
           </label>
-          <input
-            type="range"
-            id="gain"
-            min="1.0"
-            max="15.0"
-            step="0.1"
-            value="7.2"
-            data-i18n-aria="gainRangeAria"
-            aria-label="Target fuel enrichment percentage"
-          >
+          <div class="gain-control-row">
+            <div class="gain-slider-wrap">
+              <input
+                type="range"
+                id="gain"
+                min="1.0"
+                max="15.0"
+                step="0.1"
+                value="7.2"
+                list="gain_ticks"
+                data-i18n-aria="gainRangeAria"
+                aria-label="Target fuel enrichment percentage"
+              >
+              <div class="gain-detent-marks" aria-hidden="true">
+                <span class="detent-mark" data-gain="5.0" style="left: 28.57%;"></span>
+                <span class="detent-mark" data-gain="6.5" style="left: 39.29%;"></span>
+                <span class="detent-mark" data-gain="7.2" style="left: 44.29%;"></span>
+                <span class="detent-mark" data-gain="8.5" style="left: 53.57%;"></span>
+              </div>
+              <datalist id="gain_ticks">
+                <option value="5.0"></option>
+                <option value="6.5"></option>
+                <option value="7.2"></option>
+                <option value="8.5"></option>
+              </datalist>
+            </div>
+            <div class="gain-stepper">
+              <button type="button" id="btn_gain_dec" class="step-btn" data-i18n-aria="gainDecAria" aria-label="Decrease fuel enrichment by 0.1%">−</button>
+              <input
+                type="number"
+                id="gain_num"
+                class="input-gain-num"
+                min="1.0"
+                max="15.0"
+                step="0.1"
+                value="7.2"
+                data-i18n-aria="gainNumAria"
+                aria-label="Exact fuel enrichment percentage"
+              >
+              <button type="button" id="btn_gain_inc" class="step-btn" data-i18n-aria="gainIncAria" aria-label="Increase fuel enrichment by 0.1%">+</button>
+            </div>
+          </div>
 
           <div class="level-btns">
             <button type="button" class="level-btn" id="btn_base" aria-pressed="false">
@@ -156,22 +265,22 @@
             </div>
           </div>
 
-          <p class="series-callout">
-            <span data-i18n="seriesNotePrefix">*If you prefer an </span>
-            <strong data-i18n="seriesNoteStrong">External SERIES Module</strong>
-            <span data-i18n="seriesNoteMid"> (keeping the OEM IAT sensor), the added NTC network must equal </span>
-            <strong id="kpi_r_series" class="callout-strong">8.01 kΩ</strong>
-            <span data-i18n="seriesNoteSuffix"> at 25°C.</span>
-          </p>
+          <div id="safety_warnings" class="safety-banner" role="status" aria-live="polite" hidden>
+            <ul id="safety_warnings_list"></ul>
+          </div>
         </section>
       </div>
 
-      <section class="card card-full" aria-labelledby="sec3_heading">
+      <section id="sec3_card" class="card card-full" aria-labelledby="sec3_heading">
         <div class="card-toolbar">
           <h2 id="sec3_heading" class="toolbar-title" data-i18n="sec3Title">3. Best Commercial NTC Combinations</h2>
           <div class="toolbar-controls">
             <label for="series_select" class="inline-label" data-i18n="seriesSelectLabel">Resistor series:</label>
             <select id="series_select" class="select-auto"></select>
+            <button type="button" id="btn_copy_parts" class="btn-ghost btn-icon-label" data-i18n-aria="copyPartsAria" aria-label="Copy active NTC component list">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span class="btn-label-keep" data-i18n="copyPartsBtn">Copy parts</span>
+            </button>
           </div>
         </div>
         <p class="section-hint" data-i18n="sec3Hint">
@@ -193,6 +302,57 @@
             <tbody id="match_tbody"></tbody>
           </table>
         </div>
+
+        <div class="custom-sim-panel">
+          <label class="custom-sim-toggle" for="custom_sim_toggle">
+            <input type="checkbox" id="custom_sim_toggle">
+            <span data-i18n="customSimToggle">Simulate owned NTC parts</span>
+          </label>
+          <div id="custom_sim_fields" class="custom-sim-fields" hidden>
+            <div class="custom-sim-group">
+              <label for="custom_sim_mode" class="inline-label" data-i18n="customSimModeLabel">Topology:</label>
+              <select id="custom_sim_mode" class="select-auto">
+                <option value="replace_parallel" data-i18n="simModeReplacePar">Internal — 2 NTC Parallel</option>
+                <option value="replace_series" data-i18n="simModeReplaceSer">Internal — 2 NTC Series</option>
+                <option value="replace_single" data-i18n="simModeReplaceSingle">Internal — Single NTC</option>
+              </select>
+            </div>
+            <div class="custom-sim-group">
+              <label for="custom_sim_r1" class="inline-label" data-i18n="customSimR1Label">R1 (kΩ):</label>
+              <input type="number" id="custom_sim_r1" class="input-compact" value="18" step="0.1" min="0.1" max="500">
+            </div>
+            <div id="custom_sim_r2_wrap" class="custom-sim-group">
+              <label for="custom_sim_r2" class="inline-label" data-i18n="customSimR2Label">R2 (kΩ):</label>
+              <input type="number" id="custom_sim_r2" class="input-compact" value="47" step="0.1" min="0.1" max="500">
+            </div>
+            <span id="custom_sim_feedback" class="derive-feedback is-error" role="status" hidden></span>
+          </div>
+        </div>
+      </section>
+
+      <section id="sim_bar" class="card card-full sim-bar" data-i18n-aria="simBarTitle" aria-label="Active Simulation Parameters">
+        <div class="sim-bar-inner">
+          <div class="sim-bar-badges">
+            <span id="active_config_badge" class="active-config-pill"></span>
+            <span id="active_catalog_badge" class="drift-pill"></span>
+          </div>
+          <div class="toolbar-controls">
+            <label for="b_test_preset" class="inline-label" data-i18n="betaLabel">Actual Beta of purchased NTCs:</label>
+            <select id="b_test_preset" class="select-auto"></select>
+
+            <div id="b_test_custom_wrap" class="custom-beta-wrap" hidden>
+              <label for="b_test_custom" class="inline-label" data-i18n="betaCustomLabel">Custom Beta (K):</label>
+              <input type="number" id="b_test_custom" class="input-compact" value="4250" step="10" min="2000" max="6000">
+            </div>
+
+            <label for="tol_select" class="inline-label" data-i18n="tolLabel">Tolerance:</label>
+            <select id="tol_select" class="select-tol">
+              <option value="0" data-i18n="tolOff">Off</option>
+              <option value="1">±1%</option>
+              <option value="5">±5%</option>
+            </select>
+          </div>
+        </div>
       </section>
 
       <section class="card card-full" aria-labelledby="sec4_heading">
@@ -209,24 +369,19 @@
         <div id="thermal_chart" class="chart-box"></div>
       </section>
 
-      <section class="card card-full" aria-labelledby="sec5_heading">
+      <section id="sec5_card" class="card card-full" aria-labelledby="sec5_heading">
         <div class="card-toolbar">
-          <div class="toolbar-heading-group">
-            <h2 id="sec5_heading" class="toolbar-title" data-i18n="sec5Title">5. Master Multimeter Bench Test Table (0°C – 40°C)</h2>
-            <span id="active_config_badge" class="active-config-pill"></span>
-          </div>
+          <h2 id="sec5_heading" class="toolbar-title" data-i18n="sec5Title">5. Master Multimeter Bench Test Table (0°C – 40°C)</h2>
 
           <div class="toolbar-controls">
-            <label for="b_test_preset" class="inline-label" data-i18n="betaLabel">Actual Beta of purchased NTCs:</label>
-            <select id="b_test_preset" class="select-auto"></select>
-
-            <div id="b_test_custom_wrap" class="custom-beta-wrap" hidden>
-              <label for="b_test_custom" class="inline-label" data-i18n="betaCustomLabel">Custom Beta (K):</label>
-              <input type="number" id="b_test_custom" class="input-compact" value="4250" step="10" min="2000" max="6000">
-            </div>
-
-            <button type="button" id="btn_export_csv" class="btn-ghost" data-i18n="exportCsvBtn">Export CSV</button>
-            <button type="button" id="btn_print" class="btn-ghost" data-i18n="printBtn">Print Sheet</button>
+            <button type="button" id="btn_export_csv" class="btn-ghost btn-icon-label">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span class="btn-label-keep" data-i18n="exportCsvBtn">Export CSV</span>
+            </button>
+            <button type="button" id="btn_print" class="btn-ghost btn-icon-label">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span class="btn-label-keep" data-i18n="printBtn">Print Sheet</span>
+            </button>
           </div>
         </div>
 
@@ -254,6 +409,18 @@
         Technical calculation reference for bench testing and motorsport tuning. Always monitor AFR and combustion safety when altering intake air temperature signals.
       </p>
     </footer>
+  </div>
+
+  <div id="mobile_sticky_bar" class="mobile-sticky-bar" aria-live="polite">
+    <div class="sticky-bar-info">
+      <strong id="sticky_comp_val" class="sticky-comp-val">—</strong>
+      <span id="sticky_err_badge" class="badge badge-green">—</span>
+      <span id="sticky_beta_val" class="sticky-beta-val">—</span>
+    </div>
+    <button type="button" id="btn_sticky_table" class="btn-sticky-jump" data-i18n-aria="stickyTableAria" aria-label="Scroll to multimeter bench test table">
+      <span data-i18n="stickyTableBtn">Table</span>
+      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+    </button>
   </div>
 
   <script type="module" src="./js/app.js"></script>

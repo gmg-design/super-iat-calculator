@@ -4,6 +4,41 @@ All notable changes to **Super IAT Calculator & NTC Matcher** are documented in 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-19
+
+### Added
+- **Segmented mode switcher (`[ Wizard | Advanced ]`)**: Replaced single header toggle button with a clear dual-option mode pill (`#mode_btn_wizard` / `#mode_btn_advanced`) starting in Advanced by default.
+- **Inline SVG icon system (`createUiIcon()`)**: Added crisp zero-dependency vector line icons (`document.createElementNS`, zero `innerHTML`) for Share, Reset, Sun/Moon theme toggle, Copy parts, CSV, Print, Checkmarks, Back/Next arrows, and Jump-to-table.
+- **Mobile sticky bottom summary bar**: Added `#mobile_sticky_bar` (`<= 720px`, Advanced view only, safe-area aware) showing active NTC components, precision badge, active Beta, and a quick `Table ↓` scroll button.
+- **Quick `Copy parts` button & catalog badge**: Added `#btn_copy_parts` inside Section 3 toolbar and `#active_catalog_badge` inside the shared simulation bar (`E6` / `Commercial` / `E12` / `E24`).
+- **Custom `#gain` slider & detent marks**: Styled cross-browser circular slider thumb (`22px` desktop / `28px` touch) with exact-position magnetic detent tick marks (`5.0%`, `6.5%`, `7.2%`, `8.5%`) highlighting the active preset.
+- **Wizard Result polish**: Added LCD-style `20°C / 25°C` multimeter readout cards, direct `Print Sheet` button, check icons on completed stepper pills, and subtle step fade-in transition.
+
+### Fixed
+- **WCAG AA contrast compliance**: Raised dark-mode `--red` from `#ef4444` (`3.89:1`) to `#f87171` (`~5.3:1`), light-mode `--accent` from `#0284c7` (`4.10:1`) to `#0369a1` (`~5.9:1`), and introduced semantic `--on-accent` (`#0b1324` dark / `#ffffff` light) for text over accent fills.
+- **Mobile header & touch targets**: Collapsed utility button labels into crisp `44×44 px` icon buttons on mobile, enlarged coarse-pointer targets (`step-btn`, segmented controls, Wizard buttons), added `text-wrap: balance` on headings, and added `@media (prefers-reduced-motion: reduce)`.
+
+## [2.1.0] - 2026-12-19
+
+### Added
+- **2-point OEM calibration (`R25 + Beta`)**: Added `1-pt` / `2-pt` toggle in Card 1 using `deriveOemFromTwoPoints()` to derive both Beta constant and nominal $R_{25}$ from two multimeter readings.
+- **Owned-parts custom NTC simulator**: Added collapsible panel beneath Table 3 to test arbitrary `R1` / `R2` internal replacement combinations (`replace_parallel`, `replace_series`, `replace_single`) with URL sharing (`?cs=1&cm=...&cr1=...&cr2=...`).
+- **Interactive touch/mouse chart & tolerance band**: Added HTML/CSS legend, spaced `5°C` markers, pointer/touch crosshair with floating tooltip, and optional `±1% / ±5%` tolerance envelope across both chart modes and bench table/CSV columns.
+- **Magnetic preset detents & fine controls**: Added `snapGainToPreset()` tactile detent snapping on `#gain` (`5.0%`, `6.5%`, `7.2%`, `8.5%`) with `<datalist>` ticks, haptic pulse on touch, free `0.1%` `− / +` stepper + numeric input, and header **Reset** button.
+- **Dynamic safety warnings**: Added non-blocking amber banner warning when enrichment exceeds `+10%` or simulated ECU temperature drops below `-20°C`.
+- **Workshop UX polish**: Moved active setup & Beta selector into a shared simulation bar above the thermal curve, made the temperature column sticky on mobile in `#test_table`, switched CSV delimiter to `;` in Italian locale, and added a compact A4 print summary header.
+- **Expanded OEM sensor database (`P3.14`)**: Organized `#preset` into 3 localized `<optgroup>` sections (*European / BMW / Marelli / Bosch*, *Japanese / Triumph / Denso / Keihin*, *Aftermarket / Industrial / Custom*) and added `Marelli ATS04/05`, `Bosch 0 280 130 039`, `Bosch 0 280 130 085`, `Denso / Keihin 2.0 kΩ`, `GM / Delphi 25036751`, and `NTC 10 kΩ / B3435`.
+- **Guided Wizard (`js/wizard.js`) & Standard E6 catalog**: Added `SERIES_CATALOG.e6` (most widely stocked NTC values, e.g., `15 // 100 kΩ` for BMW `+7.2%`) and an optional 3-step touch-friendly assistant launched from the header (starts in Advanced mode by default). Uses `e6` automatically, implements `recommendBetaForSensor()` and `buildSimpleRecommendation()` (always using the simplest viable solution) with a `±2.0%` single-vs-parallel threshold, balanced-pair filter (`r2 / r1 ≤ 10`) guarded by a safe error fallback (`usedUnbalancedFallback`), optimal-vs-`3950 K` Beta drift comparison, `20°C / 25°C` bench check, shopping list copy, and one-click transfer into Advanced mode (`seriesKey = 'e6'`).
+
+### Changed
+- **Focused internal-replacement UI**: Simplified Section 3 *Best Commercial NTC Combinations* to the 4 internal replacement options (`1–4`), removed leftover external-series UI callouts and simulator modes for consistency, and removed the unused `rSeries` parameter from `findBestCombinations()`.
+
+### Fixed
+- Added LAN HTTP clipboard fallback (`textarea` + `execCommand('copy')` + `history.replaceState`) while keeping native `navigator.clipboard.writeText` on HTTPS/GitHub Pages.
+- Updated Table 3 rows in-place to preserve keyboard focus on radio navigation and slider drags.
+- Stored structured `deriveFeedbackState` so derived `R25`/`Beta` messages reflect the real matched preset and re-translate on live `EN ↔ IT` switch.
+- Removed redundant boot calls in `js/app.js` and synced `<meta name="theme-color">` with Dark/Light mode.
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

@@ -25,33 +25,39 @@ Live app URL (once GitHub Pages is enabled): **`https://gmg-design.github.io/sup
 
 ---
 
-## Features (v2.0)
+## Features (v2.2)
 
-- **OEM Sensor Presets & Multimeter R25 Derivation**: Built-in presets for major motorcycle ECUs (`BMW`, `Ducati/KTM/Guzzi/Aprilia`, `Honda/Yamaha/Kawasaki`, `Suzuki/Triumph`, `10 kΩ Custom`), plus a reverse calculator to derive nominal $R_{25}$ from a room-temperature multimeter resistance reading.
-- **Target Enrichment Solver**: Computes target $R_{25}$, thermal shift ($\Delta T$), estimated transient AFR, ideal Beta ($B_{\text{ideal}}$) for a flat enrichment curve, and external series resistance target.
-- **6-Topology Commercial NTC Matcher**: Searches selectable **Commercial**, **Full E12**, and **Extended E24** resistor catalogs for:
+- **OEM Sensor Presets & 1-pt / 2-pt Multimeter Calibration**: Built-in presets for major motorcycle ECUs (`BMW`, `Ducati/KTM/Guzzi/Aprilia`, `Honda/Yamaha/Kawasaki`, `Suzuki/Triumph`, `10 kΩ Custom`), plus **1-point** ($R_{25}$ derivation) and **2-point** (exact $R_{25}$ + $B_{\text{oem}}$ derivation) multimeter calibration.
+- **Target Enrichment Solver & Safety Warnings**: Slider with **magnetic preset detents** (`5.0%`, `6.5%`, `7.2%`, `8.5%`) for touch dragging, fine `− / +` `0.1%` stepper and numeric input, quick `Reset`, KPIs ($R_{25}$ target, $\Delta T$, AFR, $B_{\text{ideal}}$), and dynamic non-blocking warnings for extreme enrichment (`> +10%`) or cold ECU readings (`< -20°C`).
+- **4-Option Commercial NTC Matcher + Owned Parts Simulator**: Searches selectable **Standard E6**, **Commercial**, **Full E12**, and **Extended E24** resistor catalogs for direct internal replacement:
   1. Internal Replacement — 2 NTCs in Parallel (Top Precision)
   2. Internal Replacement — 2 NTCs in Parallel (Alternative)
   3. Internal Replacement — 2 NTCs in Series
   4. Internal Replacement — Single NTC
-  5. External Series Module with OEM IAT — 2 NTCs in Parallel
-  6. External Series Module with OEM IAT — Single NTC
-- **Interactive SVG Thermal Behavior Curve (`0°C – 40°C`)**: Toggle between real **Fuel Enrichment (%)** vs flat target and **Resistance (kΩ)** modified vs OEM, with live thermal drift readout (`Min`, `Max`, `Spread`).
-- **Topology-Aware Bench Test Table (`0°C – 40°C`)**: Selecting any row in Section 3 updates the chart and bench table with dynamic columns, consistent `0.01 kΩ` formatting, exact dual-Beta simulation for external series modules, custom Beta selector (including auto-calculated $B_{\text{ideal}}$), **CSV export** (UTF-8 BOM for Excel), and **A4 print stylesheet**.
-- **Bilingual EN / IT & Workshop Utilities**: English primary with instant **EN / IT** switcher, shareable configuration URLs (`?lang=...&r=...&b=...&g=...`), and optional **Dark / Light** theme toggle.
+  - Optional collapsible **Simulate owned NTC parts** panel to test custom `R1` / `R2` values directly in the chart and bench table.
+- **Interactive SVG Thermal Behavior Curve (`0°C – 40°C`)**: Shared simulation bar (`Beta` + `Tolerance ±1% / ±5%`) above the chart, HTML/CSS legend, mouse & touch **crosshair + floating tooltip**, thermal drift readout (`Min`, `Max`, `Spread`), and shaded tolerance envelope.
+- **Bench Test Table (`0°C – 40°C`)**: Dynamic columns for the selected option, sticky temperature column on mobile, optional tolerance range column (`min–max kΩ`), consistent `0.01 kΩ` formatting, locale-aware **CSV export** (`,` in EN, `;` in IT with UTF-8 BOM), and clean 1-page **A4 print stylesheet** with summary header.
+- **Bilingual EN / IT & Workshop Utilities**: English primary with instant **EN / IT** switcher, shareable configuration URLs (`?lang=...&r=...&b=...&g=...&tol=...`) with HTTPS + LAN HTTP clipboard fallback, and **Dark / Light** theme toggle with synced `theme-color`.
+- **Guided Wizard (`Wizard Guidato`)**: Optional 3-step touch-friendly assistant launched from the header (starts in Advanced mode by default). Uses the widely stocked **E6** catalog (e.g., `15 // 100 kΩ` for BMW `+7.2%`), always recommends the simplest viable internal replacement (`1x Single` within `±2.0%` error, or balanced `2x Parallel` with `r2 / r1 ≤ 10` and safe accuracy fallback), compares optimal commercial Beta vs easy-to-find `3950 K`, displays quick `20°C / 25°C` multimeter checks, copies a ready-to-buy shopping list, and transfers straight into Advanced mode (switching to `E6`).
 
 ---
 
 ## Supported OEM Sensor Presets
 
-| Manufacturer / Family | Nominal $R_{25}$ | Beta ($B_{25/85}$) | Notes |
-| :--- | :---: | :---: | :--- |
-| **BMW Motorrad** (`F800GS`, `R1200`, `K1200/1300`) | `5.0 kΩ` | `3960 K` | Standard BMW airbox NTC |
-| **Ducati / KTM / Moto Guzzi / Aprilia** (`Marelli/Bosch`) | `2.2 kΩ` | `3900 K` | Common European EFI platforms |
-| **Honda / Yamaha / Kawasaki** (`Denso/Keihin`) | `2.5 kΩ` | `3950 K` | Typical Japanese airbox sensor |
-| **Suzuki / Triumph** | `3.3 kΩ` | `3950 K` | Standard 3.3 kΩ airbox IAT |
-| **Industrial / Custom** | `10.0 kΩ` | `3950 K` | Generic aftermarket / industrial probes |
-| **Custom** | Manual / Derived | Manual | Auto-selected when editing or deriving $R_{25}$ |
+| Group | Manufacturer / Sensor | Nominal $R_{25}$ | Beta ($B$) | Notes |
+| :--- | :--- | :---: | :---: | :--- |
+| European | **BMW Motorrad** (`F800GS`, `R1200`, `K1200/1300`) | `5.0 kΩ` | `3960 K` | Standard BMW airbox NTC |
+| European | **Ducati / KTM / Moto Guzzi / Aprilia** (`Marelli/Bosch`) | `2.2 kΩ` | `3900 K` | Common European EFI platforms |
+| European | **Magneti Marelli `ATS04 / ATS05`** | `3.0 kΩ` | `4040 K` | Derived from `20°C ≈ 3.78 kΩ`, `25°C = 3.0 kΩ` |
+| European | **Bosch `0 280 130 039`** (`NTC M12-L`) | `2.04 kΩ` | `3450 K` | `0°C–40°C` fit on Bosch Motorsport table |
+| European | **Bosch `0 280 130 085`** (`Open-Element`) | `1.98 kΩ` | `3370 K` | Fast-response airbox sensor |
+| Japanese | **Honda / Yamaha / Kawasaki** (`Denso/Keihin`) | `2.5 kΩ` | `3950 K` | Typical Japanese airbox sensor |
+| Japanese | **Suzuki / Triumph** | `3.3 kΩ` | `3950 K` | Standard `3.3 kΩ` airbox IAT |
+| Japanese | **Denso / Keihin Standard `2.0 kΩ`** | `2.0 kΩ` | `3950 K` | Universal `2.0 kΩ` EFI probe |
+| Aftermarket | **GM / Delphi `25036751`** | `2.75 kΩ` | `3975 K` | Standalone ECU / MegaSquirt (`0°C–40°C` fit) |
+| Aftermarket | **Industrial / Custom** | `10.0 kΩ` | `3950 K` | Generic aftermarket / industrial probes |
+| Aftermarket | **Precision NTC `10 kΩ / B3435`** | `10.0 kΩ` | `3435 K` | Common Semitec `103AT` / Vishay curve |
+| Aftermarket | **Custom** | Manual / Derived | Manual / Derived | Auto-selected when editing or deriving |
 
 ---
 
@@ -60,16 +66,15 @@ Live app URL (once GitHub Pages is enabled): **`https://gmg-design.github.io/sup
 1. **2-Parameter NTC Steinhart–Hart Beta Model**:
    $$R(T) = R_{25} \cdot \exp\left(B\left(\frac{1}{T} - \frac{1}{T_{\text{ref}}}\right)\right), \qquad T_{\text{ref}} = 298.15\text{ K } (25\,^\circ\text{C})$$
 
-2. **Ideal Gas Air-Density Fuel Scaling**:
+2. **2-Point Beta Derivation**:
+   $$B = \frac{\ln(R_1 / R_2)}{\frac{1}{T_1} - \frac{1}{T_2}}, \qquad R_{25} = \frac{R_1}{\exp\left(B\left(\frac{1}{T_1} - \frac{1}{T_{\text{ref}}}\right)\right)}$$
+
+3. **Ideal Gas Air-Density Fuel Scaling**:
    $$k_{\text{fuel}} = 1 + \frac{\text{Gain}\%}{100} = \frac{T_{\text{real}}}{T_{\text{sim}}}, \qquad T_{\text{sim}} = \frac{T_{\text{ref}}}{k_{\text{fuel}}}$$
 
-3. **Exact Ideal Beta for Flat Enrichment Across Temperature**:
+4. **Exact Ideal Beta for Flat Enrichment Across Temperature**:
    $$B_{\text{ideal}} = B_{\text{oem}} \cdot k_{\text{fuel}}$$
    When the replacement thermistor network matches $R_{\text{target}}$ at $25\,^\circ\text{C}$ and uses $B = B_{\text{ideal}}$, the fuel enrichment percentage stays constant across the entire `0°C – 40°C` operating window.
-
-4. **External Series Module Physics**:
-   When keeping the original sensor in series with an external NTC network, total resistance seen by the ECU combines both thermal curves independently:
-   $$R_{\text{tot}}(T) = R_{\text{oem}}(T, B_{\text{oem}}) + R_{\text{mod}}(T, B_{\text{test}})$$
 
 ---
 
@@ -97,6 +102,7 @@ Live app URL (once GitHub Pages is enabled): **`https://gmg-design.github.io/sup
 │   ├── physics.js                # Pure thermodynamic engine and NTC solver
 │   ├── chart.js                  # Zero-dependency SVG curve renderer
 │   ├── ui.js                     # DOM controller, URL sharing, CSV export, theme
+│   ├── wizard.js                 # 3-step Guided Wizard controller & shopping list
 │   └── app.js                    # ES module entry point and event wiring
 ├── tests/
 │   └── physics.test.mjs          # Zero-dependency Node unit test suite (node:test)
