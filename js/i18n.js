@@ -147,6 +147,7 @@ export const TRANSLATIONS = Object.freeze({
 
     footerBrand: 'Engineered by GMG Design',
     footerRepo: 'GitHub Repository',
+    footerLicense: 'License: AGPLv3',
     footerPrivacyLink: 'Cookie & Privacy',
     footerCookieNote: 'No tracking or profiling cookies: this site uses only strictly necessary technical local storage (language & theme).',
     privacyModalTitle: 'Cookie & Privacy Notice (EU / GDPR)',
@@ -390,6 +391,7 @@ export const TRANSLATIONS = Object.freeze({
 
     footerBrand: 'Progettato da GMG Design',
     footerRepo: 'Repository GitHub',
+    footerLicense: 'Licenza: AGPLv3',
     footerPrivacyLink: 'Cookie e Privacy',
     footerCookieNote: 'Nessun cookie di tracciamento o profilazione: questo sito usa solo archiviazione locale tecnica necessaria (lingua e tema).',
     privacyModalTitle: 'Informativa Cookie e Privacy (UE / GDPR)',
