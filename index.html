@@ -463,7 +463,7 @@
         <button type="button" id="btn_privacy" class="footer-link-btn" data-i18n="footerPrivacyLink">Cookie &amp; Privacy</button>
       </div>
       <p class="footer-cookie-note" data-i18n="footerCookieNote">
-        No tracking or profiling cookies: this site uses only strictly necessary technical local storage (language &amp; theme).
+        No tracking or profiling cookies: uses only strictly necessary technical local storage (language &amp; theme) and cookieless aggregate stats via GoatCounter.
       </p>
       <p class="footer-disclaimer" data-i18n="footerDisclaimer">
         Legal Notice &amp; Disclaimer: This tool is provided for informational, educational, and bench-testing purposes only, &ldquo;as is&rdquo;, without any warranty of accuracy, completeness, or fitness for a particular purpose. To the fullest extent permitted by applicable law, the author and contributors assume no liability or responsibility for any vehicle modification, engine damage, personal injury, warranty voidance, or direct or indirect loss arising from the use of these calculations. Altering a motor vehicle&rsquo;s intake air temperature (IAT) sensor signal or engine management system may affect emissions, safety, and type approval/homologation, and may render the vehicle non-compliant or unlawful for use on public roads. Always verify air-fuel ratio (AFR) and engine safety parameters, and consult and comply with all applicable local, national, and regional laws and vehicle inspection regulations before operating a modified vehicle.
@@ -479,13 +479,15 @@
       </div>
       <div class="modal-body">
         <h3 data-i18n="privacyNoCookiesTitle">1. No Tracking or Profiling Cookies</h3>
-        <p data-i18n="privacyNoCookiesBody">This website does not set any advertising, analytics, social media, or third-party tracking cookies, and does not load external fonts, trackers, or scripts. No personal data is collected, sold, or profiled by the site owner.</p>
+        <p data-i18n="privacyNoCookiesBody">This website does not set any advertising, profiling, social media, or third-party tracking cookies, and does not load external fonts or advertising scripts. No personal data is sold, profiled, or used for marketing by the site owner.</p>
         <h3 data-i18n="privacyLocalStorageTitle">2. Strictly Necessary Local Storage</h3>
         <p data-i18n="privacyLocalStorageBody">To remember your explicit interface preferences directly in your browser, this app uses only technical local storage keys: "super-iat-lang" (language EN/IT) and "super-iat-theme" (dark/light theme). This data stays exclusively on your device, is never transmitted to any server, and can be cleared anytime from your browser settings. Under Article 5(3) of the EU ePrivacy Directive, strictly technical storage required for user-requested preferences does not require a tracking consent banner.</p>
-        <h3 data-i18n="privacyHostingTitle">3. Hosting (GitHub Pages)</h3>
+        <h3 data-i18n="privacyAnalyticsTitle">3. Cookieless Visit Statistics (GoatCounter)</h3>
+        <p data-i18n="privacyAnalyticsBody">To measure anonymous, aggregate visit counts, this site loads GoatCounter (mgabriele.goatcounter.com, script from gc.zgo.at). GoatCounter does not use cookies or localStorage, does not track users across websites, and does not store IP addresses or personally identifiable information. It collects only basic aggregate metrics such as page URL, referrer, approximate country, browser/OS family, and screen category (legal basis: legitimate interest under Art. 6(1)(f) GDPR; no cookie consent banner required under EU ePrivacy Art. 5(3)).</p>
+        <h3 data-i18n="privacyHostingTitle">4. Hosting (GitHub Pages)</h3>
         <p data-i18n="privacyHostingBody">When hosted on GitHub Pages, GitHub (GitHub, Inc.) may automatically collect standard technical server logs (such as IP address and request timestamp) strictly for security, abuse prevention, and service reliability, in accordance with the GitHub Privacy Statement. All calculator inputs and results are processed exclusively client-side in your browser.</p>
-        <h3 data-i18n="privacyRightsTitle">4. Your Rights &amp; Contact</h3>
-        <p data-i18n="privacyRightsBody">Because this tool does not store personal data on any server controlled by the author, there are no personal user accounts or server-side records to request, modify, or erase. If you have questions, please open an issue on the GitHub repository linked in the footer.</p>
+        <h3 data-i18n="privacyRightsTitle">5. Your Rights &amp; Contact</h3>
+        <p data-i18n="privacyRightsBody">Because this tool does not store personal data on any server controlled by the author, there are no personal user accounts or server-side records to request, modify, or erase. Standard browser privacy controls or content blockers can also disable visit counting at any time. If you have questions, please open an issue on the GitHub repository linked in the footer.</p>
       </div>
     </div>
   </div>
@@ -503,5 +505,6 @@
   </div>
 
   <script type="module" src="./js/app.js"></script>
+  <script data-goatcounter="https://mgabriele.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
