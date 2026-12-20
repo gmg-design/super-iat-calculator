@@ -20,7 +20,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/Licenza-AGPLv3-22c55e?style=flat-square" alt="Licenza GNU AGPLv3"></a>
   <img src="https://img.shields.io/badge/EN%20%7C%20IT-Auto--Detect-0ea5e9?style=flat-square" alt="Bilingue EN e IT">
-  <img src="https://img.shields.io/badge/Privacy-Zero_Tracciamento-14b8a6?style=flat-square" alt="Zero Tracciamento">
+  <img src="https://img.shields.io/badge/Privacy-Statistiche_Senza_Cookie-14b8a6?style=flat-square" alt="Statistiche senza cookie">
   <img src="https://img.shields.io/badge/Funziona_su-Mobile_%26_Desktop-f59e0b?style=flat-square" alt="Mobile e Desktop">
 </p>
 
@@ -58,7 +58,7 @@
 - 🧊 **Calibrazione a 2 punti guidata** — Misura il sensore a temperatura ambiente e in un bicchiere di acqua e ghiaccio (`0°C`) per ricavare `R25` e `Beta` reali, con istruzioni integrate.
 - 📈 **Curva termica interattiva `0°C – 40°C`** — Tocca o trascina sul grafico per leggere arricchimento (%), resistenza (`kΩ`), temperatura letta dalla ECU e banda di tolleranza `±1% / ±5%`.
 - 🧰 **Pronto per il banco prova** — Copia la lista spesa, condividi il setup via link, esporta il **CSV** pronto per Excel (`;` in IT, `,` in EN) o stampa la **scheda collaudo A4** su una pagina.
-- 🔒 **Rispettoso della privacy** — Tutto gira localmente nel browser. Nessun cookie di tracciamento, nessuna analisi statistica, nessun font o script esterno. Solo salvataggio tecnico locale opzionale per lingua e tema chiaro/scuro.
+- 🔒 **Rispettoso della privacy** — Tutti i calcoli girano localmente nel browser. Nessun cookie di tracciamento, nessuna pubblicità, nessun font esterno. Solo salvataggio tecnico locale opzionale (lingua/tema) e conteggio visite anonimo senza cookie tramite **GoatCounter**.
 
 ---
 

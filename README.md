@@ -20,7 +20,7 @@
 <p align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPLv3-22c55e?style=flat-square" alt="GNU AGPLv3 License"></a>
   <img src="https://img.shields.io/badge/EN%20%7C%20IT-Auto--Detect-0ea5e9?style=flat-square" alt="Bilingual EN and IT">
-  <img src="https://img.shields.io/badge/Privacy-Zero_Tracking-14b8a6?style=flat-square" alt="Zero Tracking">
+  <img src="https://img.shields.io/badge/Privacy-Cookieless_Stats-14b8a6?style=flat-square" alt="Cookieless privacy-friendly stats">
   <img src="https://img.shields.io/badge/Works_on-Mobile_%26_Desktop-f59e0b?style=flat-square" alt="Mobile and Desktop">
 </p>
 
@@ -58,7 +58,7 @@
 - 🧊 **Built-in 2-point calibration** — Measure your unknown sensor at ambient temperature and in crushed ice water (`0°C`) to derive both exact `R25` and `Beta` — with an inline step-by-step tip.
 - 📈 **Interactive `0°C – 40°C` thermal curve** — Drag or tap across the chart to inspect real enrichment (%), resistance (`kΩ`), ECU-perceived temperature, and `±1% / ±5%` component tolerance bands.
 - 🧰 **Workshop-ready outputs** — Copy your shopping list, share your exact setup via URL, export Excel-ready **CSV** (`,` in EN, `;` in IT), or print a clean single-page **A4 bench test sheet**.
-- 🔒 **Private by design** — Everything runs locally in your browser. Zero tracking cookies, zero analytics, zero external fonts or scripts. Only optional local preferences for language and light/dark theme.
+- 🔒 **Private by design** — All calculations run locally in your browser. Zero tracking cookies, zero advertising, zero external fonts. Uses only optional local preferences (language/theme) and anonymous cookieless visit counts via **GoatCounter**.
 
 ---
 

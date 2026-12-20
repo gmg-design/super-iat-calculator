@@ -4,6 +4,14 @@ All notable changes to **Super IAT Calculator & NTC Matcher** are documented in 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-20
+
+### Added
+- **Cookieless visit analytics (GoatCounter)**: Added the lightweight, privacy-friendly GoatCounter script (`mgabriele.goatcounter.com` via `https://gc.zgo.at/count.js`) to `index.html`.
+
+### Changed
+- **Updated EU/GDPR Cookie & Privacy Notice**: Updated footer note, `#privacy_modal` (EN/IT) with a dedicated **Cookieless Visit Statistics (GoatCounter)** section (zero cookies, no IP/PII stored, Art. 6(1)(f) GDPR & EU ePrivacy Art. 5(3)), and README privacy badges/copy.
+
 ## [2.2.1] - 2026-12-19
 
 ### Changed
