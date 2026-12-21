@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gmg-design.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/🚀_Apri_Web_App-gmg--design.github.io-38bdf8?style=for-the-badge" alt="Apri Super IAT Calculator su GitHub Pages"></a>
+  <a href="https://gabrielemur.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/🚀_Apri_Web_App-gabrielemur.github.io-38bdf8?style=for-the-badge" alt="Apri Super IAT Calculator su GitHub Pages"></a>
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 ## Web App Live
 
 **Aprila subito — nessuna installazione, nessuna registrazione, zero pubblicità:**
-👉 **https://gmg-design.github.io/super-iat-calculator/**
+👉 **https://gabrielemur.github.io/super-iat-calculator/**
 
 *Si apre automaticamente in italiano per chi ha il browser in italiano, in inglese per tutte le altre lingue. Pensata per funzionare comodamente anche dallo smartphone direttamente in officina.*
 
