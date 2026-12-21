@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gmg-design.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/🚀_Open_Web_App-gmg--design.github.io-38bdf8?style=for-the-badge" alt="Open Super IAT Calculator on GitHub Pages"></a>
+  <a href="https://gabrielemur.github.io/super-iat-calculator/"><img src="https://img.shields.io/badge/🚀_Open_Web_App-gabrielemur.github.io-38bdf8?style=for-the-badge" alt="Open Super IAT Calculator on GitHub Pages"></a>
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 ## Live Web App
 
 **Open it here — no install, no signup, no ads:**
-👉 **https://gmg-design.github.io/super-iat-calculator/**
+👉 **https://gabrielemur.github.io/super-iat-calculator/**
 
 *Automatically opens in Italian for Italian browsers and in English for everyone else. Works smoothly on phones, tablets, and desktop browsers — right on the workshop bench.*
 
